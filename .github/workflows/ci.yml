@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+
+# A newer push to the same PR/branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Nothing here needs to write to the repository.
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: api (Go)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The store tests need a real Postgres where the user may CREATE DATABASE;
+    # each test makes and drops its own database (see internal/store/store_test.go).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/postgres?sslmode=disable
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - name: gofmt
+        run: make fmt
+      - name: go vet
+        run: make vet
+      - name: Tests (unit + store/migrate against Postgres)
+        run: go test -race -count=1 -v ./... 2>&1 | tee test.log
+      - name: No test was skipped
+        # The store tests skip themselves when TEST_DATABASE_URL is missing or wrong; that must not look like a pass.
+        run: |
+          if grep -E -- '--- SKIP' test.log; then
+            echo "::error::some tests were skipped (is the Postgres service reachable?)"
+            exit 1
+          fi
+
+  schema:
+    name: schema (SQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Schema tests against a throwaway Postgres
+        run: make -C api db-test
+
+  image:
+    name: image (Docker build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the API image (not pushed)
+        run: docker build --tag carbooking-api:ci api
+
+  web:
+    name: web (Angular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24 # Angular 22 needs Node >= 22.22.3 / 24.15 / 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: API types match openapi.yaml
+        # schema.d.ts is generated; a hand edit or a forgotten regeneration fails here.
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/app/api/schema.d.ts || {
+            echo "::error::web/src/app/api/schema.d.ts is out of date: run 'npm run api:types' in web/ and commit the result"
+            exit 1
+          }
+      - name: Unit tests
+        run: npx ng test --watch=false
+      - name: Production build
+        run: npx ng build
