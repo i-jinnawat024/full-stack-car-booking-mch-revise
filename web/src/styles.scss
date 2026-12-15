@@ -1,0 +1,226 @@
+// Plain CSS for now: no UI kit chosen yet (ADR-0003 leaves it open). Shared look lives here;
+// component-specific rules stay in each component's own file.
+:root {
+  --bg: #f5f6f8;
+  --surface: #fff;
+  --text: #1c2430;
+  --muted: #637083;
+  --border: #dde1e7;
+  --accent: #1f5fbf;
+  --radius: 8px;
+  --warn-bg: #fff3cd;
+  --ok-bg: #d8f0dd;
+  --bad-bg: #f8d7da;
+  font-family: system-ui, 'Noto Sans Thai', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+a {
+  color: var(--accent);
+}
+
+label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+
+  input {
+    display: block;
+    width: 100%;
+    margin-top: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+}
+
+button {
+  padding: 0.5rem 1rem;
+  font: inherit;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &.link {
+    padding: 0;
+    color: var(--accent);
+    background: none;
+    text-decoration: underline;
+  }
+}
+
+form button[type='submit'] {
+  margin-top: 1.5rem;
+}
+
+.error,
+.field-error {
+  margin: 0.5rem 0 0;
+  color: #b3261e;
+}
+
+.error {
+  padding: 0.5rem 0.75rem;
+  background: var(--bad-bg);
+  border-radius: var(--radius);
+}
+
+// ---- shared building blocks for list pages ----
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+
+  label {
+    margin: 0;
+  }
+
+  select,
+  input {
+    min-width: 10rem;
+    margin-top: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+}
+
+.card {
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+
+  select,
+  textarea {
+    display: block;
+    width: 100%;
+    margin-top: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 1rem;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+
+  th,
+  td {
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--border);
+  }
+
+  small {
+    color: var(--muted);
+  }
+
+  .num {
+    text-align: right;
+  }
+}
+
+.btn-outline {
+  color: var(--accent);
+  background: none;
+  border: 1px solid var(--accent);
+}
+
+.btn-danger {
+  background: #b3261e;
+}
+
+.ok {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--ok-bg);
+  border-radius: var(--radius);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.row-actions {
+  display: flex;
+  gap: 0.75rem;
+  white-space: nowrap;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+
+  button {
+    margin: 0;
+  }
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  input {
+    width: auto;
+    margin: 0;
+  }
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}

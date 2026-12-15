@@ -1,0 +1,106 @@
+<h1>{{ editing() ? 'แก้ไขใบจอง' : 'ขอใช้รถ' }}</h1>
+
+@if (loading()) {
+  <p class="muted">กำลังโหลด…</p>
+} @else {
+  @if (!editing() && minLeadDays(); as days) {
+    <p class="hint">ต้องจองล่วงหน้าอย่างน้อย {{ days }} วันทำการ</p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label>
+      วัตถุประสงค์ (ขอใช้รถเพื่อปฏิบัติภารกิจ)
+      <input type="text" formControlName="purpose" />
+    </label>
+    @if (form.controls.purpose.touched && form.controls.purpose.invalid) {
+      <p class="field-error">กรุณากรอกวัตถุประสงค์ (ไม่เกิน 500 ตัวอักษร)</p>
+    }
+
+    <div class="row">
+      <label>
+        ต้นทาง
+        <input type="text" formControlName="origin" />
+      </label>
+      <label>
+        ปลายทาง
+        <input type="text" formControlName="destination" />
+      </label>
+    </div>
+    @if ((form.controls.origin.touched && form.controls.origin.invalid) || (form.controls.destination.touched && form.controls.destination.invalid)) {
+      <p class="field-error">กรุณากรอกต้นทางและปลายทาง</p>
+    }
+
+    <div class="row">
+      <label>
+        เริ่ม (เวลาประเทศไทย)
+        <input type="datetime-local" formControlName="startAt" />
+      </label>
+      <label>
+        สิ้นสุด (เวลาประเทศไทย)
+        <input type="datetime-local" formControlName="endAt" />
+      </label>
+    </div>
+    @if (form.controls.startAt.touched && form.controls.startAt.invalid || form.controls.endAt.touched && form.controls.endAt.invalid) {
+      <p class="field-error">กรุณาระบุเวลาเริ่มและสิ้นสุด</p>
+    }
+    @if (form.hasError('endBeforeStart') && form.controls.endAt.touched) {
+      <p class="field-error">เวลาสิ้นสุดต้องหลังเวลาเริ่ม</p>
+    }
+
+    <fieldset formArrayName="passengers">
+      <legend>ผู้โดยสาร ({{ passengers.length }} คน)</legend>
+      @for (ctrl of passengers.controls; track ctrl; let i = $index) {
+        <div class="passenger">
+          <input type="text" [formControlName]="i" [attr.aria-label]="'ผู้โดยสารคนที่ ' + (i + 1)" placeholder="ชื่อ-นามสกุล" />
+          <button type="button" class="link" (click)="removePassenger(i)" [disabled]="passengers.length === 1">ลบ</button>
+        </div>
+        @if (ctrl.touched && ctrl.invalid) {
+          <p class="field-error">กรุณากรอกชื่อผู้โดยสารคนที่ {{ i + 1 }}</p>
+        }
+      }
+      <button type="button" class="secondary" (click)="addPassenger()" [disabled]="passengers.length >= maxPassengers">+ เพิ่มผู้โดยสาร</button>
+    </fieldset>
+
+    <label class="check">
+      <input type="checkbox" formControlName="overtime" />
+      เบิกค่าตอบแทนล่วงเวลา
+    </label>
+    @if (form.controls.overtime.value) {
+      <label>
+        รายละเอียด
+        <input type="text" formControlName="overtimeDetail" />
+      </label>
+      @if (form.hasError('overtimeDetail') && form.controls.overtimeDetail.touched) {
+        <p class="field-error">กรุณาระบุรายละเอียดการเบิกค่าตอบแทน</p>
+      }
+    }
+
+    @if (!editing()) {
+      <label>
+        เบอร์ติดต่อสำหรับใบนี้ (ไม่กรอก = ใช้เบอร์ในโปรไฟล์)
+        <input type="tel" formControlName="contactMobile" inputmode="numeric" />
+      </label>
+      @if (form.controls.contactMobile.invalid) {
+        <p class="field-error">เบอร์ต้องเป็นตัวเลข 10 หลัก</p>
+      }
+    }
+
+    @if (error(); as message) {
+      <div class="error" role="alert">
+        {{ message }}
+        @if (serverFields().length) {
+          <ul>
+            @for (f of serverFields(); track f.field) {
+              <li><code>{{ f.field }}</code>: {{ f.message }}</li>
+            }
+          </ul>
+        }
+      </div>
+    }
+
+    <div class="actions">
+      <button type="submit" [disabled]="busy()">{{ busy() ? 'กำลังบันทึก…' : editing() ? 'บันทึกการแก้ไข' : 'ยื่นใบจอง' }}</button>
+      <a [routerLink]="editing() ? ['/bookings', id()] : ['/bookings']">ยกเลิก</a>
+    </div>
+  </form>
+}

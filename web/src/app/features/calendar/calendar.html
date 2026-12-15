@@ -1,0 +1,39 @@
+<header class="page-head">
+  <h1>ปฏิทินการใช้รถ</h1>
+  <div class="nav">
+    <button type="button" class="btn-outline" (click)="move(-1)" aria-label="เดือนก่อนหน้า">‹</button>
+    <strong class="title">{{ title() }}</strong>
+    <button type="button" class="btn-outline" (click)="move(1)" aria-label="เดือนถัดไป">›</button>
+    <button type="button" class="link" (click)="reset()">วันนี้</button>
+  </div>
+</header>
+
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+
+<div class="grid" [class.stale]="loading()" role="grid">
+  @for (d of weekdays; track d) {
+    <div class="dow" role="columnheader">{{ d }}</div>
+  }
+  @for (week of weeks(); track week[0].day) {
+    @for (cell of week; track cell.day) {
+      <div class="cell" role="gridcell" [class.out]="!cell.inMonth" [class.today]="cell.today" [attr.data-day]="cell.day">
+        <span class="num">{{ +cell.day.slice(8) }}</span>
+        @for (c of cell.events; track c.key) {
+          @if (link(c); as to) {
+            <a class="chip" [attr.data-status]="c.status" [routerLink]="to"><b>{{ c.time }}</b> {{ c.text }}</a>
+          } @else {
+            <span class="chip" [attr.data-status]="c.status"><b>{{ c.time }}</b> {{ c.text }}</span>
+          }
+        }
+      </div>
+    }
+  }
+</div>
+
+<p class="legend muted">
+  <span class="dot" data-status="assigned"></span> จัดรถแล้ว
+  <span class="dot" data-status="approved"></span> อนุมัติแล้ว รอจัดรถ
+  · แสดงเฉพาะใบที่อนุมัติแล้ว รายละเอียดเห็นได้เฉพาะผู้อนุมัติและผู้จัดรถ
+</p>

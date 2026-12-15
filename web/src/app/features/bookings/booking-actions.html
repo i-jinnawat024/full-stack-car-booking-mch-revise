@@ -1,0 +1,98 @@
+<div class="bar">
+  @if (canEdit()) {
+    <a class="btn" [routerLink]="['/bookings', booking().id, 'edit']">แก้ไข</a>
+  }
+  @for (b of buttons(); track b.action) {
+    <button type="button" [class.on]="active() === b.action" [attr.data-action]="b.action" (click)="open(b.action)">{{ b.label }}</button>
+  }
+</div>
+
+@if (error(); as message) {
+  <div class="error" role="alert">
+    {{ message }}
+    @if (conflicts().length) {
+      <ul>
+        @for (c of conflicts(); track c.booking_id + c.resource) {
+          <li>{{ c.resource === 'vehicle' ? 'รถ' : 'คนขับ' }}ชนกับใบ {{ c.booking_no }}</li>
+        }
+      </ul>
+    }
+  </div>
+}
+
+@if (active(); as a) {
+  <!-- No [formGroup] here (the panel holds several controls), so ngSubmit does not exist: stop the native submit ourselves. -->
+  <form class="panel" (submit)="$event.preventDefault(); submit()" novalidate>
+    @if (showsNote()) {
+      <label>
+        หมายเหตุ{{ noteRequired() ? ' (จำเป็น)' : ' (ไม่บังคับ)' }}
+        <textarea [formControl]="note" rows="3" maxlength="1000"></textarea>
+      </label>
+      @if (note.touched && note.invalid) {
+        <p class="field-error">กรุณากรอกหมายเหตุ</p>
+      }
+    }
+
+    @if (a === 'assign') {
+      @if (options(); as o) {
+        <label>
+          รถ
+          <select [formControl]="assign.controls.vehicleId">
+            <option value="" disabled>— เลือกรถ —</option>
+            @for (v of o.vehicles; track v.vehicle.id) {
+              <option [value]="v.vehicle.id" [disabled]="!v.selectable">
+                {{ v.vehicle.plate }} · {{ v.vehicle.vehicle_type }} · {{ v.vehicle.seats }} ที่นั่ง
+                @for (r of v.reasons; track r) { ({{ reasonLabel[r] }}) }
+              </option>
+            }
+          </select>
+        </label>
+        <label>
+          คนขับ
+          <select [formControl]="assign.controls.driverId">
+            <option value="" disabled>— เลือกคนขับ —</option>
+            @for (d of o.drivers; track d.driver.id) {
+              <option [value]="d.driver.id" [disabled]="!d.selectable">
+                {{ d.driver.name }}
+                @for (r of d.reasons; track r) { ({{ reasonLabel[r] }}) }
+              </option>
+            }
+          </select>
+        </label>
+        @if (assign.touched && assign.invalid) {
+          <p class="field-error">กรุณาเลือกรถและคนขับ</p>
+        }
+      } @else if (busy()) {
+        <p class="muted">กำลังโหลดตัวเลือก…</p>
+      }
+    }
+
+    @if (a === 'complete') {
+      <div class="row">
+        <label>
+          เลขไมล์เริ่ม
+          <input type="number" min="0" step="0.01" [formControl]="complete.controls.kmStart" />
+        </label>
+        <label>
+          เลขไมล์สิ้นสุด
+          <input type="number" min="0" step="0.01" [formControl]="complete.controls.kmEnd" />
+        </label>
+      </div>
+      @if (kmStartChanged() && booking().km_start_suggested != null) {
+        <label>
+          เหตุผลที่เลขไมล์เริ่มต่างจากเลขไมล์ล่าสุดของรถ ({{ booking().km_start_suggested }})
+          <input type="text" [formControl]="complete.controls.reason" />
+        </label>
+      }
+    }
+
+    @if (a === 'resubmit') {
+      <p>ยื่นใบจองนี้กลับไปให้หัวหน้าพิจารณาใหม่ (แก้ไขรายละเอียดก่อนได้ที่ปุ่ม "แก้ไข")</p>
+    }
+
+    <div class="buttons">
+      <button type="submit" [disabled]="busy() || (a === 'assign' && !options())">ยืนยัน{{ label(a) }}</button>
+      <button type="button" class="link" (click)="close()">ปิด</button>
+    </div>
+  </form>
+}

@@ -1,0 +1,53 @@
+<header class="page-head">
+  <h1>หน่วยงาน</h1>
+  <button type="button" (click)="openCreate()">+ เพิ่มหน่วยงาน</button>
+</header>
+
+@if (notice(); as n) {
+  <p class="ok" role="status">{{ n }}</p>
+}
+
+@if (panel(); as p) {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <h2>{{ p.kind === 'create' ? 'เพิ่มหน่วยงาน' : 'แก้ไขหน่วยงาน' }}</h2>
+    <div class="grid2">
+      <label>
+        ชื่อหน่วยงาน
+        <input type="text" formControlName="name" />
+      </label>
+      <label>
+        ชื่อย่อ (ใช้ในใบพิมพ์)
+        <input type="text" formControlName="shortName" />
+      </label>
+    </div>
+    @if (p.kind === 'edit') {
+      <p class="muted">ใบจองเก่าเก็บชื่อหน่วยงานตอนยื่นไว้ จึงไม่เปลี่ยนตาม</p>
+    }
+    <app-form-error [message]="error()" [fields]="fields()" />
+    <div class="form-actions">
+      <button type="submit" [disabled]="busy()">{{ busy() ? 'กำลังบันทึก…' : 'บันทึก' }}</button>
+      <button type="button" class="link" (click)="close()">ยกเลิก</button>
+    </div>
+  </form>
+} @else {
+  <app-form-error [message]="error()" />
+}
+
+@if (items(); as list) {
+  @if (list.length === 0) {
+    <p class="muted">ยังไม่มีหน่วยงาน</p>
+  } @else {
+    <table class="data-table">
+      <thead><tr><th>ชื่อหน่วยงาน</th><th>ชื่อย่อ</th><th></th></tr></thead>
+      <tbody>
+        @for (o of list; track o.id) {
+          <tr>
+            <td>{{ o.name }}</td>
+            <td>{{ o.short_name }}</td>
+            <td class="row-actions"><button type="button" class="link" (click)="openEdit(o)">แก้ไข</button></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+}

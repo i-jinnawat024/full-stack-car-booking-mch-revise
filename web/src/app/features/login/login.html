@@ -1,0 +1,28 @@
+<main class="card">
+  <h1>ระบบจองรถ</h1>
+  <p class="sub">เข้าสู่ระบบด้วยรหัสพนักงาน</p>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label>
+      รหัสพนักงาน
+      <input type="text" formControlName="employeeId" autocomplete="username" autofocus />
+    </label>
+    @if (form.controls.employeeId.touched && form.controls.employeeId.invalid) {
+      <p class="field-error">กรุณากรอกรหัสพนักงาน</p>
+    }
+
+    <label>
+      รหัสผ่าน
+      <input type="password" formControlName="password" autocomplete="current-password" />
+    </label>
+    @if (form.controls.password.touched && form.controls.password.invalid) {
+      <p class="field-error">กรุณากรอกรหัสผ่าน</p>
+    }
+
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    <button type="submit" [disabled]="busy()">{{ busy() ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ' }}</button>
+  </form>
+</main>

@@ -1,0 +1,94 @@
+<header class="page-head">
+  <h1>จัดการรถ</h1>
+  <button type="button" (click)="openCreate()">+ เพิ่มรถ</button>
+</header>
+
+@if (notice(); as n) {
+  <p class="ok" role="status">{{ n }}</p>
+}
+
+@if (panel(); as p) {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <h2>{{ p.kind === 'create' ? 'เพิ่มรถ' : 'แก้ไขรถ ' + p.vehicle.plate }}</h2>
+    <div class="grid2">
+      <label>
+        ทะเบียน
+        <input type="text" formControlName="plate" />
+      </label>
+      <label>
+        ประเภทรถ
+        <input type="text" formControlName="vehicleType" />
+      </label>
+      <label>
+        จำนวนที่นั่ง
+        <input type="number" min="1" max="100" formControlName="seats" />
+      </label>
+      <label>
+        สถานะ
+        <select formControlName="status">
+          <option value="available">{{ label.available }}</option>
+          <option value="unavailable">{{ label.unavailable }}</option>
+        </select>
+      </label>
+      @if (p.kind === 'create') {
+        <label>
+          เลขไมล์ปัจจุบัน
+          <input type="number" min="0" step="0.01" formControlName="lastOdometer" />
+        </label>
+      }
+    </div>
+    @if (form.touched && form.invalid) {
+      <p class="field-error">กรุณากรอกทะเบียน ประเภทรถ และจำนวนที่นั่ง (1–100)</p>
+    }
+    <app-form-error [message]="error()" [fields]="fields()" />
+    <div class="form-actions">
+      <button type="submit" [disabled]="busy()">{{ busy() ? 'กำลังบันทึก…' : 'บันทึก' }}</button>
+      <button type="button" class="link" (click)="close()">ยกเลิก</button>
+    </div>
+  </form>
+} @else {
+  <app-form-error [message]="error()" />
+}
+
+<form class="toolbar" [formGroup]="filter" (ngSubmit)="load()">
+  <label>
+    ค้นหา (ทะเบียน/ประเภท)
+    <input type="search" formControlName="q" />
+  </label>
+  <label>
+    สถานะ
+    <select formControlName="status" (change)="load()">
+      <option value="">ทั้งหมด</option>
+      <option value="available">{{ label.available }}</option>
+      <option value="unavailable">{{ label.unavailable }}</option>
+    </select>
+  </label>
+  <button type="submit">ค้นหา</button>
+</form>
+
+@if (items(); as list) {
+  @if (list.length === 0) {
+    <p class="muted">ไม่พบรถ</p>
+  } @else {
+    <table class="data-table">
+      <thead>
+        <tr><th>ทะเบียน</th><th>ประเภท</th><th class="num">ที่นั่ง</th><th class="num">เลขไมล์ล่าสุด</th><th>สถานะ</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (v of list; track v.id) {
+          <tr>
+            <td>{{ v.plate }}</td>
+            <td>{{ v.vehicle_type }}</td>
+            <td class="num">{{ v.seats }}</td>
+            <td class="num">{{ v.last_odometer }}</td>
+            <td>{{ label[v.status] }}</td>
+            <td class="row-actions">
+              <button type="button" class="link" (click)="openEdit(v)">แก้ไข</button>
+              <button type="button" class="link" (click)="remove(v)">ลบ</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+}

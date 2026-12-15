@@ -1,0 +1,1482 @@
+openapi: 3.0.3
+# ใช้ 3.0.3 (ไม่ใช่ 3.1) เพราะ oapi-codegen และ ng-openapi-gen รองรับเต็มที่กว่า
+info:
+  title: Car Booking API
+  version: 0.1.0
+  description: |
+    ระบบจองรถภายในองค์กร — ฉบับร่าง สอดคล้องกับ `docs/business-rules.md` (ข้อ 13) และ `api/db/migrations/`
+
+    ## แนวทางทั่วไป
+    - **Base path** `/api/v1` (CloudFront ส่ง `/api/*` ไป ALB; frontend กับ API อยู่ origin เดียวกัน จึงไม่มี CORS)
+    - **Auth:** session cookie (`session`, HttpOnly, Secure, SameSite=Lax) ได้จาก `POST /auth/login`
+    - **CSRF:** ทุก request ที่ไม่ใช่ GET ต้องส่ง header `X-CSRF-Token` (ค่าได้จาก login และ `GET /auth/me`)
+    - **เวลา:** RFC 3339 พร้อม offset เสมอ (เก็บเป็น UTC ฝั่ง DB, แสดงเป็น Asia/Bangkok ที่ UI)
+    - **Concurrency:** ทุก command ที่แก้ใบจองต้องส่ง `version` ล่าสุดที่ client เห็น; ถ้าไม่ตรงตอบ `409 VERSION_CONFLICT` (แทน edit-lock ของระบบเดิม)
+    - **Error:** `application/problem+json` (RFC 9457) พร้อม `code` ที่เครื่องอ่านได้
+    - **สิทธิ์:** แต่ละ operation ระบุ `x-roles`; **server เป็นผู้บังคับ** (ไม่พึ่งการซ่อนปุ่มใน UI)
+      และ response ของใบจองมี `allowed_actions` บอกว่าผู้ใช้ปัจจุบันทำอะไรกับใบนี้ได้บ้าง
+      เพื่อให้ UI ไม่ต้องเขียนกฎสิทธิ์ซ้ำ
+    - **`x-transition`** บอกการเปลี่ยนสถานะที่ command นั้นทำ (ตรงกับตาราง `booking_status_transitions`)
+
+    ## ยังไม่รวมในฉบับร่างนี้
+    คลังเอกสาร / คู่มือการใช้งาน (รอเรื่องเก็บไฟล์บน S3), ใบพิมพ์ PDF จาก server (ตัดสินใจใช้ print CSS ฝั่ง Angular — ใช้ข้อมูลจาก `GET /bookings/{id}`)
+servers:
+  - url: /api/v1
+tags:
+  - name: System
+  - name: Auth
+  - name: Bookings
+    description: ใบจอง และ command เปลี่ยนสถานะ
+  - name: Calendar
+  - name: Vehicles
+  - name: Users
+  - name: Organizations
+  - name: Settings
+  - name: Dashboard
+security:
+  - cookieAuth: []
+
+paths:
+  /healthz:
+    get:
+      tags: [System]
+      operationId: healthCheck
+      summary: ตรวจสุขภาพ (ใช้เป็น health check ของ ALB)
+      security: []
+      responses:
+        '200':
+          description: พร้อมให้บริการ (และต่อฐานข้อมูลได้)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [ok]}
+
+  # ---------------------------------------------------------------- Auth
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: เข้าสู่ระบบด้วยรหัสพนักงาน + รหัสผ่าน
+      description: |
+        ตั้ง cookie `session` ผิดพลาดตอบข้อความเดียวกันเสมอ (ไม่บอกว่ารหัสพนักงานหรือรหัสผ่านผิด)
+        และจำกัดอัตรา (10 ครั้งผิด / 15 นาที ต่อรหัสพนักงาน และต่อ IP) ต้องส่ง `Content-Type: application/json`
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LoginRequest'}
+      responses:
+        '200':
+          description: สำเร็จ
+          headers:
+            Set-Cookie:
+              description: session cookie
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Me'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: ออกจากระบบ
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      responses:
+        '204': {description: ออกจากระบบแล้ว}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getMe
+      summary: ผู้ใช้ปัจจุบัน + CSRF token
+      responses:
+        '200':
+          description: ผู้ใช้ปัจจุบัน
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Me'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      tags: [Auth]
+      operationId: updateMe
+      summary: แก้โปรไฟล์ตัวเอง (ชื่อ เบอร์ อีเมล)
+      description: ไม่กระทบใบจองเก่า (ใบจองเก็บ snapshot ตอนยื่น)
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfileUpdate'}
+      responses:
+        '200':
+          description: โปรไฟล์ใหม่
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Me'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      operationId: changePassword
+      summary: เปลี่ยนรหัสผ่านของตัวเอง (ต้องใส่รหัสเดิม)
+      description: สำเร็จแล้ว session อื่นของผู้ใช้นี้ถูกยกเลิกทั้งหมด (ไม่มี "ลืมรหัสผ่านด้วยปีเกิด" แบบระบบเดิม — ลืมรหัสผ่านให้แอดมินรีเซ็ตที่ `POST /users/{id}/reset-password`)
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChangePasswordRequest'}
+      responses:
+        '204': {description: เปลี่ยนแล้ว}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  # ------------------------------------------------------------ Bookings
+  /bookings:
+    get:
+      tags: [Bookings]
+      operationId: listBookings
+      summary: รายการใบจอง (แบ่งหน้า)
+      description: |
+        **ผู้ใช้แต่ละ role เห็นใบจองต่างกัน (server กรองให้):**
+        - `user` — ใบที่ตัวเองเป็นผู้จอง
+        - `driver` — ใบที่ตัวเองเป็นผู้จอง หรือถูกจัดเป็นคนขับ
+        - `approver` — ใบของหน่วยงานตัวเอง (`requester_org_id`) รวมใบที่ตัวเองจอง และใบที่ผู้จองเป็น `approver` ด้วยกัน (เพื่อให้คนอื่นอนุมัติแทนได้ เพราะอนุมัติใบตัวเองไม่ได้)
+        - `admin` — ทุกใบ
+
+        ใบ `cancelled` ที่ผู้จองยกเลิกยังเห็นได้ (ต่างจากเดิมที่ซ่อนใบ "ลบ")
+
+        `status_counts` นับตามตัวกรองอื่นทั้งหมด **ยกเว้น** `status` เพื่อใช้ทำแถบตัวกรองสถานะ
+      parameters:
+        - name: q
+          in: query
+          description: ค้นหาใน เลขใบจอง, วัตถุประสงค์, ชื่อผู้จอง, ทะเบียนรถ, ชื่อคนขับ
+          schema: {type: string, maxLength: 100}
+        - name: status
+          in: query
+          description: กรองสถานะ (เลือกได้หลายค่า)
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: {$ref: '#/components/schemas/BookingStatus'}
+        - name: organization_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: start_from
+          in: query
+          description: เวลาเริ่ม ≥ ค่านี้
+          schema: {type: string, format: date-time}
+        - name: start_to
+          in: query
+          description: เวลาเริ่ม < ค่านี้
+          schema: {type: string, format: date-time}
+        - name: sort
+          in: query
+          description: |
+            `priority` (ค่าเริ่มต้น) = เรียงตามความเร่งด่วนของ role แล้วใหม่สุดก่อน
+            - admin: approved → assigned → pending_approval → completed → อื่นๆ
+            - role อื่น: pending_approval → approved → assigned → completed → อื่นๆ
+          schema:
+            type: string
+            enum: [priority, newest, start_asc]
+            default: priority
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+      responses:
+        '200':
+          description: รายการใบจอง
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Bookings]
+      operationId: createBooking
+      summary: ยื่นขอจอง
+      description: |
+        สร้างใบสถานะ `pending_approval` พร้อม snapshot ชื่อ/หน่วยงานของผู้จอง และออกเลขใบ `ปี-ลำดับ`
+
+        กฎที่ server ตรวจ (ตอบ 422): จองล่วงหน้าไม่ถึงขั้นต่ำ (`GET /settings/booking`), เวลาเริ่มอยู่ในอดีต
+        (`BOOKING_TOO_SOON` / `START_IN_PAST`); ที่เหลือ (จบหลังเริ่ม, ผู้โดยสาร 1–50 ชื่อไม่ว่าง,
+        เบิกค่าตอบแทนต้องมีรายละเอียด) ตอบ 400
+      x-roles: [user, approver, admin, driver]
+      x-transition: {from: [], to: pending_approval}
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookingCreate'}
+      responses:
+        '201':
+          description: สร้างแล้ว
+          headers:
+            Location:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Booking'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/BusinessRuleViolation'}
+
+  /bookings/{bookingId}:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    get:
+      tags: [Bookings]
+      operationId: getBooking
+      summary: รายละเอียดใบจอง + ประวัติ
+      description: ข้อมูลเพียงพอสำหรับหน้าพิมพ์ใบจอง (ผู้จอง/หัวหน้า/ผู้จัดรถ/คนขับ/รถ/เวลา) ผู้ที่ไม่มีสิทธิ์เห็นใบนี้ตอบ 404 (ไม่เปิดเผยว่ามีใบอยู่)
+      responses:
+        '200':
+          description: ใบจอง
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Bookings]
+      operationId: updateBooking
+      summary: แก้รายละเอียดใบจอง
+      description: เฉพาะผู้จอง และเฉพาะตอน `pending_approval` / `fleet_rejected` (หลังจากนั้นตอบ 409 `ILLEGAL_TRANSITION`) ต้องส่ง `version`
+      x-roles: [user, approver, admin, driver]
+      x-note: เฉพาะเจ้าของใบ
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookingUpdate'}
+      responses:
+        '200':
+          description: ใบหลังแก้
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Booking'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/BusinessRuleViolation'}
+
+  /bookings/{bookingId}/approve:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    post:
+      tags: [Bookings]
+      operationId: approveBooking
+      summary: หัวหน้าอนุมัติ
+      description: |
+        ผู้อนุมัติต้อง **ไม่ใช่ผู้จองเอง** (`SELF_APPROVAL` 422)
+        - ปกติ: `approver` ของหน่วยงานเดียวกับผู้จอง
+        - ถ้าผู้จองเป็น `approver` เอง: `approver` ของหน่วยงานอื่น หรือ `admin`
+      x-roles: [approver, admin]
+      x-transition: {from: [pending_approval], to: approved}
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OptionalNoteRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/BookingOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/BusinessRuleViolation'}
+  /bookings/{bookingId}/reject:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    post:
+      tags: [Bookings]
+      operationId: rejectBooking
+      summary: หัวหน้าไม่อนุมัติ / ถอนการอนุมัติ
+      description: |
+        ใช้ได้ตอน `pending_approval` (ไม่อนุมัติ) และ `approved` (ถอน — **ก่อนจัดรถเท่านั้น**)
+        บังคับ `note` สิทธิ์ผู้ทำเหมือน `approve`
+        ปลายทาง `rejected` เป็นสถานะสุดท้าย (ยังไม่อนุญาต rejected → approved)
+      x-roles: [approver, admin]
+      x-transition: {from: [pending_approval, approved], to: rejected}
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteRequiredRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/BookingOk'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /bookings/{bookingId}/fleet-reject:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    post:
+      tags: [Bookings]
+      operationId: fleetRejectBooking
+      summary: ผู้จัดรถไม่อนุมัติ (ส่งกลับให้ผู้จองแก้)
+      description: บังคับ `note` ผู้จองเห็นหมายเหตุ แก้ไขแล้วยื่นใหม่ด้วย `resubmit`
+      x-roles: [admin]
+      x-transition: {from: [approved], to: fleet_rejected}
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteRequiredRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/BookingOk'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /bookings/{bookingId}/resubmit:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    post:
+      tags: [Bookings]
+      operationId: resubmitBooking
+      summary: ผู้จองแก้แล้วยื่นใหม่ (หลังผู้จัดรถไม่อนุมัติ)
+      description: |
+        ส่ง `changes` มาด้วยได้เพื่อแก้และยื่นใหม่ใน transaction เดียว กลับเข้าคิวหัวหน้า
+        ผ่านกฎเวลาเดียวกับตอนยื่น (ล่วงหน้าขั้นต่ำ ฯลฯ)
+      x-roles: [user, approver, admin, driver]
+      x-note: เฉพาะเจ้าของใบ
+      x-transition: {from: [fleet_rejected], to: pending_approval}
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResubmitRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/BookingOk'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/BusinessRuleViolation'}
+  /bookings/{bookingId}/assignment-options:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    get:
+      tags: [Bookings]
+      operationId: getAssignmentOptions
+      summary: รถและคนขับที่เลือกได้สำหรับใบนี้
+      description: |
+        คำนวณจากช่วงเวลาของใบ: รถที่ไม่พร้อมใช้งาน / ที่นั่งไม่พอ / ชนเวลากับใบ `assigned` อื่น จะมี `selectable=false`
+        พร้อมเหตุผล (ใช้กฎเดียวกับที่ DB บังคับ จึงไม่ขัดกับผลของ `assign`)
+
+        ใช้ได้เฉพาะใบที่ `assign` ได้ (`approved` / `assigned` = เปลี่ยนการจัดรถ) ใบสถานะอื่นได้ `409 ILLEGAL_TRANSITION`.
+        ใบที่จัดรถอยู่แล้วไม่นับตัวเองเป็นคู่แข่ง (รถ/คนขับปัจจุบันของใบนั้นยังเลือกซ้ำได้).
+        รถเรียงตามทะเบียน, คนขับ (เฉพาะที่ยังใช้งานอยู่) เรียงตามชื่อ.
+        ผลเป็นภาพ ณ ตอนนั้น: `assign` ยังตรวจซ้ำและอาจได้ `409 RESOURCE_CONFLICT` ถ้ามีคนจัดตัดหน้า
+      x-roles: [admin]
+      responses:
+        '200':
+          description: ตัวเลือก
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentOptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /bookings/{bookingId}/assign:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    post:
+      tags: [Bookings]
+      operationId: assignBooking
+      summary: ผู้จัดรถเลือกรถ + คนขับ (จัดรถ / เปลี่ยนการจัดรถ)
+      description: |
+        - `approved` → `assigned` (จัดรถครั้งแรก = ยืนยันความพร้อมในขั้นเดียว)
+        - `assigned` → `assigned` (เปลี่ยนรถ/คนขับ ตรวจเงื่อนไขซ้ำ)
+
+        ข้อผิดพลาดที่เป็นไปได้: `409 RESOURCE_CONFLICT` (รถหรือคนขับซ้อนเวลา — บอก `conflicts`),
+        `422 SEATS_EXCEEDED`, `422 VEHICLE_UNAVAILABLE`
+      x-roles: [admin]
+      x-transition: {from: [approved, assigned], to: assigned}
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/BookingOk'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/BusinessRuleViolation'}
+  /bookings/{bookingId}/cancel:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    post:
+      tags: [Bookings]
+      operationId: cancelBooking
+      summary: ผู้จองยกเลิก (ก่อนเริ่มใช้งาน)
+      description: |
+        ทำได้ทุกขั้นก่อนเวลา `start_at` ของใบ (`pending_approval`, `approved`, `fleet_rejected`, `assigned`)
+        ถ้า `assigned` ระบบปล่อยรถ/คนขับอัตโนมัติและแจ้งผู้จัดรถ
+        หลังเริ่มแล้วตอบ 409 `ILLEGAL_TRANSITION`
+      x-roles: [user, approver, admin, driver]
+      x-note: เฉพาะเจ้าของใบ
+      x-transition: {from: [pending_approval, approved, fleet_rejected, assigned], to: cancelled}
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OptionalNoteRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/BookingOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /bookings/{bookingId}/complete:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    post:
+      tags: [Bookings]
+      operationId: completeBooking
+      summary: ผู้จัดรถบันทึกเลขไมล์ปิดงาน
+      description: |
+        `km_start` ค่าเริ่มต้นคือ `km_start_suggested` ของใบ (= เลขไมล์ล่าสุดของรถ) ถ้าส่งค่าอื่น **ต้องมี `km_start_override_reason`**
+        `km_end` ต้องมากกว่า `km_start` สำเร็จแล้วเลขไมล์ล่าสุดของรถถูกอัปเดตเป็น `km_end`
+      x-roles: [admin]
+      x-transition: {from: [assigned], to: completed}
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompleteRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/BookingOk'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/BusinessRuleViolation'}
+
+  # ------------------------------------------------------------ Calendar
+  /calendar/events:
+    get:
+      tags: [Calendar]
+      operationId: listCalendarEvents
+      summary: ช่วงเวลาที่ถูกจองแล้ว สำหรับปฏิทิน
+      description: |
+        แสดงใบสถานะ `approved` และ `assigned` (เหมือนระบบเดิมที่แสดงสถานะ 2–3 แต่ **ไม่รวม** ใบที่ผู้จัดรถไม่อนุมัติ)
+
+        - `approver` / `admin` เห็นรายละเอียด (`detail`)
+        - role อื่นเห็นแค่ช่วงเวลา (`masked: true`) — **ไม่ส่งชื่อผู้จอง/หน่วยงาน/เลขใบ** (ระบบเดิมซ่อนแค่หัวข้อแต่ยังส่งชื่อมาใน payload)
+
+        ช่วงที่ขอ `[from, to)` เป็นแบบปิด-เปิดเหมือนกฎชนเวลา: ใบที่จบเท่ากับ `from` หรือเริ่มเท่ากับ `to` ไม่ติดมา.
+        `from`/`to` ต้องเป็น RFC 3339 พร้อม offset, `to` > `from`, ยาวไม่เกิน 100 วัน (เกินได้ `400`).
+        `approver` เห็นรายละเอียดของ **ทุกหน่วยงาน** (ปฏิทินเป็นภาพรวมการใช้รถ ไม่ใช่รายการใบของหน่วยงานตัวเอง).
+        เรียงตามเวลาเริ่ม; ผู้จองเองก็เห็นแบบ masked เหมือนคนอื่น (ดูรายละเอียดใบตัวเองที่ `GET /bookings/{id}`)
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          required: true
+          schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: เหตุการณ์ในช่วงที่ขอ
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/CalendarEvent'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  # ------------------------------------------------------------ Vehicles
+  /vehicles:
+    get:
+      tags: [Vehicles]
+      operationId: listVehicles
+      summary: รายการรถ
+      x-roles: [admin]
+      parameters:
+        - name: q
+          in: query
+          description: ค้นหาทะเบียน/ประเภท
+          schema: {type: string, maxLength: 100}
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/VehicleStatus'}
+      responses:
+        '200':
+          description: รายการรถ
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Vehicle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [Vehicles]
+      operationId: createVehicle
+      summary: เพิ่มรถ
+      description: ทะเบียนซ้ำตอบ 409 `DUPLICATE`
+      x-roles: [admin]
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VehicleCreate'}
+      responses:
+        '201':
+          description: สร้างแล้ว
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vehicle'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /vehicles/{vehicleId}:
+    parameters: [{$ref: '#/components/parameters/VehicleId'}]
+    get:
+      tags: [Vehicles]
+      operationId: getVehicle
+      summary: รายละเอียดรถ
+      x-roles: [admin]
+      responses:
+        '200':
+          description: รถ
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vehicle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Vehicles]
+      operationId: updateVehicle
+      summary: แก้ไขรถ
+      description: |
+        แก้ทะเบียนได้ — ใบจองเก่าเก็บ `vehicle_plate` เป็น snapshot จึงไม่ถูกแก้ตาม
+        ตั้ง `status = unavailable` ไม่กระทบใบที่จัดรถไปแล้ว (มีผลกับการจัดรถครั้งต่อไป)
+      x-roles: [admin]
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VehicleUpdate'}
+      responses:
+        '200':
+          description: รถหลังแก้
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vehicle'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    delete:
+      tags: [Vehicles]
+      operationId: deleteVehicle
+      summary: ลบรถ
+      description: ลบได้เฉพาะรถที่ไม่มีใบจองอ้างอิง ไม่งั้นตอบ 409 `IN_USE` (ให้ตั้งเป็น `unavailable` แทน — ระบบเดิมลบได้โดยไม่ตรวจ)
+      x-roles: [admin]
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      responses:
+        '204': {description: ลบแล้ว}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  # --------------------------------------------------------------- Users
+  /users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: รายชื่อสมาชิก (แบ่งหน้า)
+      description: 'เรียงตาม role (approver → admin → user → driver เหมือนเดิม) ค้นหาได้ด้วยชื่อ รหัสพนักงาน หน่วยงาน'
+      x-roles: [admin]
+      parameters:
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 100}
+        - name: role
+          in: query
+          schema: {$ref: '#/components/schemas/Role'}
+        - name: organization_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: is_active
+          in: query
+          schema: {type: boolean}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+      responses:
+        '200':
+          description: สมาชิก
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: เพิ่มสมาชิก
+      description: รหัสพนักงานซ้ำตอบ 409 `DUPLICATE` ผู้ใช้ใหม่ต้องเปลี่ยนรหัสผ่านตอนเข้าครั้งแรก (`must_change_password`)
+      x-roles: [admin]
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UserCreate'}
+      responses:
+        '201':
+          description: สร้างแล้ว
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /users/{userId}:
+    parameters: [{$ref: '#/components/parameters/UserId'}]
+    get:
+      tags: [Users]
+      operationId: getUser
+      summary: รายละเอียดสมาชิก
+      x-roles: [admin]
+      responses:
+        '200':
+          description: สมาชิก
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Users]
+      operationId: updateUser
+      summary: แก้ไขสมาชิก (รวมเปลี่ยน role / ปิดการใช้งาน)
+      description: |
+        **ไม่แก้ใบจองเก่า** (snapshot) ใช้ `is_active=false` แทนการลบ เพราะใบจองอ้างถึงผู้ใช้
+        ปิดการใช้งานแล้ว session ของผู้ใช้นั้นถูกยกเลิก
+      x-roles: [admin]
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UserUpdate'}
+      responses:
+        '200':
+          description: สมาชิกหลังแก้
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/BusinessRuleViolation'}
+  /users/{userId}/reset-password:
+    parameters: [{$ref: '#/components/parameters/UserId'}]
+    post:
+      tags: [Users]
+      operationId: resetUserPassword
+      summary: แอดมินตั้งรหัสผ่านชั่วคราวให้สมาชิก
+      description: ตั้ง `must_change_password = true` และยกเลิก session เดิมของผู้ใช้นั้น
+      x-roles: [admin]
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [new_password]
+              properties:
+                new_password: {type: string, minLength: 8, maxLength: 128, format: password}
+      responses:
+        '204': {description: ตั้งแล้ว}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  # ------------------------------------------------------- Organizations
+  /organizations:
+    get:
+      tags: [Organizations]
+      operationId: listOrganizations
+      summary: รายการหน่วยงาน
+      description: ผู้ใช้ที่ล็อกอินแล้วเรียกได้ (ใช้ในฟอร์มและตัวกรอง)
+      responses:
+        '200':
+          description: หน่วยงาน
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Organization'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Organizations]
+      operationId: createOrganization
+      summary: เพิ่มหน่วยงาน
+      x-roles: [admin]
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrganizationInput'}
+      responses:
+        '201':
+          description: สร้างแล้ว
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Organization'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /organizations/{organizationId}:
+    parameters: [{$ref: '#/components/parameters/OrganizationId'}]
+    patch:
+      tags: [Organizations]
+      operationId: updateOrganization
+      summary: แก้ชื่อหน่วยงาน
+      description: ใบจองเก่าเก็บชื่อหน่วยงาน ณ ตอนยื่นเป็น snapshot จึงไม่เปลี่ยนตาม
+      x-roles: [admin]
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrganizationInput'}
+      responses:
+        '200':
+          description: หน่วยงานหลังแก้
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Organization'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  # ------------------------------------------------------------ Settings
+  /settings/booking:
+    get:
+      tags: [Settings]
+      operationId: getBookingSettings
+      summary: ค่าตั้งการจอง (ใช้ตรวจฟอร์มฝั่ง UI ให้ตรงกับ server)
+      responses:
+        '200':
+          description: ค่าตั้ง
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [Settings]
+      operationId: updateBookingSettings
+      summary: แก้ค่าตั้งการจอง
+      x-roles: [admin]
+      parameters: [{$ref: '#/components/parameters/CsrfToken'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookingSettings'}
+      responses:
+        '200':
+          description: ค่าตั้งใหม่
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingSettings'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  # ----------------------------------------------------------- Dashboard
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboard
+      summary: ตัวเลขภาพรวมของวันนี้ (เขตเวลา Asia/Bangkok)
+      description: |
+        คำนวณจากใบจองโดยตรง (ไม่เก็บสถานะ "กำลังใช้งาน" ซ้ำบนรถ ซึ่งเป็นต้นตอตัวเลขเพี้ยนของระบบเดิม)
+        ใบที่คร่อมทั้งวันถูกนับด้วย (ระบบเดิมนับเฉพาะใบที่เริ่มหรือจบวันนี้)
+      x-roles: [admin]
+      responses:
+        '200':
+          description: ภาพรวม
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dashboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session
+
+  parameters:
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: ได้จาก `POST /auth/login` หรือ `GET /auth/me`
+      schema: {type: string}
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    VehicleId:
+      name: vehicleId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, default: 1}
+    PageSize:
+      name: page_size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+
+  responses:
+    BookingOk:
+      description: ใบจองหลังทำรายการ (มี `version` ใหม่)
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Booking'}
+    Unauthorized:
+      description: ยังไม่ได้เข้าสู่ระบบ / session หมดอายุ (`UNAUTHENTICATED`)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Forbidden:
+      description: |
+        ไม่มีสิทธิ์ทำรายการนี้ (`FORBIDDEN`), CSRF token ไม่ถูกต้อง (`CSRF_INVALID`), หรือผู้ใช้ต้องเปลี่ยนรหัสผ่านก่อน
+        (`PASSWORD_CHANGE_REQUIRED` — ใช้ได้เฉพาะ `GET /auth/me`, `/auth/logout`, `/auth/change-password`)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: ไม่พบ หรือไม่มีสิทธิ์เห็น (`NOT_FOUND`)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ValidationFailed:
+      description: ข้อมูลไม่ถูกต้อง (`VALIDATION_FAILED`) ดู `errors` รายฟิลด์
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    BusinessRuleViolation:
+      description: |
+        ข้อมูลถูกรูปแบบแต่ขัดกฎธุรกิจ: `BOOKING_TOO_SOON`, `START_IN_PAST`, `SEATS_EXCEEDED`,
+        `VEHICLE_UNAVAILABLE`, `SELF_APPROVAL`, `KM_START_REASON_REQUIRED`,
+        `SELF_LOCKOUT` (แอดมินปิดการใช้งาน/ลด role ของตัวเอง — กันระบบไม่เหลือแอดมิน)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: |
+        ชนกับสถานะปัจจุบัน: `VERSION_CONFLICT` (ใบถูกแก้ไปแล้ว ให้โหลดใหม่), `ILLEGAL_TRANSITION`,
+        `RESOURCE_CONFLICT` (รถ/คนขับซ้อนเวลา — มี `conflicts`), `DUPLICATE`, `IN_USE`
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    TooManyRequests:
+      description: เรียกถี่เกินไป (`RATE_LIMITED`)
+      headers:
+        Retry-After:
+          schema: {type: integer}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+
+  schemas:
+    # ------------------------------------------------------------ common
+    ErrorCode:
+      type: string
+      enum:
+        - UNAUTHENTICATED
+        - FORBIDDEN
+        - CSRF_INVALID
+        - PASSWORD_CHANGE_REQUIRED
+        - NOT_FOUND
+        - VALIDATION_FAILED
+        - BOOKING_TOO_SOON
+        - START_IN_PAST
+        - SEATS_EXCEEDED
+        - VEHICLE_UNAVAILABLE
+        - SELF_APPROVAL
+        - SELF_LOCKOUT
+        - KM_START_REASON_REQUIRED
+        - VERSION_CONFLICT
+        - ILLEGAL_TRANSITION
+        - RESOURCE_CONFLICT
+        - DUPLICATE
+        - IN_USE
+        - RATE_LIMITED
+        - INTERNAL
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [title, status, code]
+      properties:
+        type: {type: string, format: uri-reference, default: 'about:blank'}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        code: {$ref: '#/components/schemas/ErrorCode'}
+        errors:
+          type: array
+          items: {$ref: '#/components/schemas/FieldError'}
+        conflicts:
+          type: array
+          description: ใช้กับ `RESOURCE_CONFLICT`
+          items: {$ref: '#/components/schemas/ResourceConflict'}
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field: {type: string, description: 'เช่น `passengers[2]`'}
+        message: {type: string}
+    ResourceConflict:
+      type: object
+      required: [resource, booking_id, booking_no, start_at, end_at]
+      properties:
+        resource: {type: string, enum: [vehicle, driver]}
+        booking_id: {type: string, format: uuid}
+        booking_no: {type: string}
+        start_at: {type: string, format: date-time}
+        end_at: {type: string, format: date-time}
+    Mobile:
+      type: string
+      pattern: '^[0-9]{10}$'
+      description: ตัวเลข 10 หลัก
+    Odometer:
+      type: number
+      format: double
+      minimum: 0
+      multipleOf: 0.01
+      description: กิโลเมตร ทศนิยมไม่เกิน 2 ตำแหน่ง
+    UserRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+
+    # -------------------------------------------------------------- enums
+    Role:
+      type: string
+      enum: [user, approver, admin, driver]
+      description: พนักงาน / ผู้อนุมัติ (หัวหน้า) / ผู้จัดรถ / พนักงานขับรถ
+    BookingStatus:
+      type: string
+      enum: [pending_approval, approved, fleet_rejected, assigned, completed, rejected, cancelled]
+    BookingAction:
+      type: string
+      description: การกระทำที่ผู้ใช้ปัจจุบันทำกับใบนี้ได้ ณ สถานะปัจจุบัน
+      enum: [edit, approve, reject, fleet_reject, resubmit, assign, cancel, complete]
+    BookingEventType:
+      type: string
+      enum: [submitted, edited, approved, rejected, fleet_rejected, resubmitted, assigned, reassigned, cancelled, completed]
+    VehicleStatus:
+      type: string
+      enum: [available, unavailable]
+
+    # ------------------------------------------------------- organizations
+    Organization:
+      type: object
+      required: [id, name, short_name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        short_name: {type: string, description: ชื่อย่อสำหรับใบพิมพ์}
+    OrganizationInput:
+      type: object
+      required: [name, short_name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        short_name: {type: string, minLength: 1, maxLength: 100}
+
+    # -------------------------------------------------------------- users
+    User:
+      type: object
+      required: [id, employee_id, first_name, last_name, organization, role, mobile_number, is_active, must_change_password, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        employee_id: {type: string, description: รหัสพนักงาน (ใช้เป็น username)}
+        first_name: {type: string}
+        last_name: {type: string}
+        organization: {$ref: '#/components/schemas/Organization'}
+        role: {$ref: '#/components/schemas/Role'}
+        mobile_number: {$ref: '#/components/schemas/Mobile'}
+        email: {type: string, format: email, nullable: true}
+        is_active: {type: boolean}
+        must_change_password: {type: boolean}
+        created_at: {type: string, format: date-time}
+    Me:
+      type: object
+      required: [user, csrf_token]
+      properties:
+        user: {$ref: '#/components/schemas/User'}
+        csrf_token: {type: string}
+    UserCreate:
+      type: object
+      required: [employee_id, password, first_name, last_name, organization_id, role, mobile_number]
+      properties:
+        employee_id: {type: string, minLength: 1, maxLength: 50}
+        password: {type: string, minLength: 8, maxLength: 128, format: password}
+        first_name: {type: string, minLength: 1, maxLength: 100}
+        last_name: {type: string, minLength: 1, maxLength: 100}
+        organization_id: {type: string, format: uuid}
+        role: {$ref: '#/components/schemas/Role'}
+        mobile_number: {$ref: '#/components/schemas/Mobile'}
+        email: {type: string, format: email, nullable: true}
+    UserUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        first_name: {type: string, minLength: 1, maxLength: 100}
+        last_name: {type: string, minLength: 1, maxLength: 100}
+        organization_id: {type: string, format: uuid}
+        role: {$ref: '#/components/schemas/Role'}
+        mobile_number: {$ref: '#/components/schemas/Mobile'}
+        email: {type: string, format: email, nullable: true}
+        is_active: {type: boolean}
+    ProfileUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        first_name: {type: string, minLength: 1, maxLength: 100}
+        last_name: {type: string, minLength: 1, maxLength: 100}
+        mobile_number: {$ref: '#/components/schemas/Mobile'}
+        email: {type: string, format: email, nullable: true}
+    LoginRequest:
+      type: object
+      required: [employee_id, password]
+      properties:
+        employee_id: {type: string}
+        password: {type: string, format: password}
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password: {type: string, format: password}
+        new_password: {type: string, minLength: 8, maxLength: 128, format: password}
+    UserPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/User'}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+
+    # ----------------------------------------------------------- vehicles
+    Vehicle:
+      type: object
+      required: [id, plate, vehicle_type, seats, status, last_odometer]
+      properties:
+        id: {type: string, format: uuid}
+        plate: {type: string, description: ทะเบียน}
+        vehicle_type: {type: string}
+        seats: {type: integer, minimum: 1}
+        status: {$ref: '#/components/schemas/VehicleStatus'}
+        last_odometer: {$ref: '#/components/schemas/Odometer'}
+    VehicleCreate:
+      type: object
+      required: [plate, vehicle_type, seats]
+      properties:
+        plate: {type: string, minLength: 1, maxLength: 20}
+        vehicle_type: {type: string, minLength: 1, maxLength: 100}
+        seats: {type: integer, minimum: 1, maximum: 100}
+        status: {$ref: '#/components/schemas/VehicleStatus'}
+        last_odometer: {$ref: '#/components/schemas/Odometer'}
+    VehicleUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        plate: {type: string, minLength: 1, maxLength: 20}
+        vehicle_type: {type: string, minLength: 1, maxLength: 100}
+        seats: {type: integer, minimum: 1, maximum: 100}
+        status: {$ref: '#/components/schemas/VehicleStatus'}
+
+    # ----------------------------------------------------------- bookings
+    OvertimeCompensation:
+      type: object
+      description: เบิกค่าตอบแทนล่วงเวลา (เดิมเป็นข้อความบังคับกรอกทุกใบ)
+      required: [requested]
+      properties:
+        requested: {type: boolean}
+        detail:
+          type: string
+          nullable: true
+          maxLength: 1000
+          description: บังคับเมื่อ `requested = true`
+    Passengers:
+      type: array
+      minItems: 1
+      maxItems: 50
+      description: ชื่อผู้โดยสาร (จำนวนผู้โดยสาร = ความยาวของรายการนี้)
+      items: {type: string, minLength: 1, maxLength: 200}
+    BookingCreate:
+      type: object
+      required: [purpose, origin, destination, start_at, end_at, passengers, overtime_compensation]
+      properties:
+        purpose: {type: string, minLength: 1, maxLength: 500, description: ขอใช้รถเพื่อปฏิบัติภารกิจ}
+        origin: {type: string, minLength: 1, maxLength: 300}
+        destination: {type: string, minLength: 1, maxLength: 300}
+        start_at: {type: string, format: date-time}
+        end_at: {type: string, format: date-time, description: ต้องหลัง `start_at`}
+        passengers: {$ref: '#/components/schemas/Passengers'}
+        overtime_compensation: {$ref: '#/components/schemas/OvertimeCompensation'}
+        contact_mobile:
+          allOf: [{$ref: '#/components/schemas/Mobile'}]
+          description: เบอร์ติดต่อสำหรับใบนี้ (ไม่ส่ง = ใช้เบอร์ในโปรไฟล์)
+    BookingChanges:
+      type: object
+      description: ฟิลด์ที่แก้ได้ (ส่งเฉพาะที่เปลี่ยน)
+      minProperties: 1
+      properties:
+        purpose: {type: string, minLength: 1, maxLength: 500}
+        origin: {type: string, minLength: 1, maxLength: 300}
+        destination: {type: string, minLength: 1, maxLength: 300}
+        start_at: {type: string, format: date-time}
+        end_at: {type: string, format: date-time}
+        passengers: {$ref: '#/components/schemas/Passengers'}
+        overtime_compensation: {$ref: '#/components/schemas/OvertimeCompensation'}
+        contact_mobile: {$ref: '#/components/schemas/Mobile'}
+    BookingUpdate:
+      type: object
+      required: [version, changes]
+      properties:
+        version: {type: integer, minimum: 1}
+        changes: {$ref: '#/components/schemas/BookingChanges'}
+
+    Requester:
+      type: object
+      description: snapshot ของผู้จอง ณ ตอนยื่น (ไม่เปลี่ยนตามโปรไฟล์ที่แก้ทีหลัง)
+      required: [id, name, organization_id, organization_name, mobile]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        organization_id: {type: string, format: uuid}
+        organization_name: {type: string}
+        mobile: {$ref: '#/components/schemas/Mobile'}
+    Approval:
+      type: object
+      required: [approver_name, approved_at]
+      properties:
+        approver_id: {type: string, format: uuid}
+        approver_name: {type: string}
+        approved_at: {type: string, format: date-time}
+    Assignment:
+      type: object
+      required: [vehicle_id, vehicle_plate, driver_id, driver_name, fleet_admin_name, assigned_at]
+      properties:
+        vehicle_id: {type: string, format: uuid}
+        vehicle_plate: {type: string}
+        driver_id: {type: string, format: uuid}
+        driver_name: {type: string}
+        fleet_admin_id: {type: string, format: uuid}
+        fleet_admin_name: {type: string}
+        assigned_at: {type: string, format: date-time}
+    Completion:
+      type: object
+      required: [km_start, km_end, total_km, completed_at]
+      properties:
+        km_start: {$ref: '#/components/schemas/Odometer'}
+        km_end: {$ref: '#/components/schemas/Odometer'}
+        total_km: {$ref: '#/components/schemas/Odometer'}
+        km_start_override_reason: {type: string, nullable: true}
+        completed_at: {type: string, format: date-time}
+
+    Booking:
+      type: object
+      required:
+        - id
+        - booking_no
+        - status
+        - version
+        - requester
+        - purpose
+        - origin
+        - destination
+        - start_at
+        - end_at
+        - passengers
+        - passenger_count
+        - overtime_compensation
+        - allowed_actions
+        - created_at
+        - updated_at
+      properties:
+        id: {type: string, format: uuid}
+        booking_no: {type: string, example: 2026-17}
+        status: {$ref: '#/components/schemas/BookingStatus'}
+        version:
+          type: integer
+          description: ส่งกลับมากับทุก command เพื่อกันแก้ชนกัน
+        requester: {$ref: '#/components/schemas/Requester'}
+        purpose: {type: string}
+        origin: {type: string}
+        destination: {type: string}
+        start_at: {type: string, format: date-time}
+        end_at: {type: string, format: date-time}
+        passengers: {$ref: '#/components/schemas/Passengers'}
+        passenger_count: {type: integer, minimum: 1, maximum: 50}
+        overtime_compensation: {$ref: '#/components/schemas/OvertimeCompensation'}
+        approval:
+          allOf: [{$ref: '#/components/schemas/Approval'}]
+          nullable: true
+        assignment:
+          allOf: [{$ref: '#/components/schemas/Assignment'}]
+          nullable: true
+        completion:
+          allOf: [{$ref: '#/components/schemas/Completion'}]
+          nullable: true
+        km_start_suggested:
+          allOf: [{$ref: '#/components/schemas/Odometer'}]
+          nullable: true
+          description: ค่าเริ่มต้นของเลขไมล์เริ่ม (เลขไมล์ล่าสุดของรถที่จัด) มีเมื่อ `assigned`
+        last_note:
+          type: string
+          nullable: true
+          description: หมายเหตุล่าสุดจากการปฏิเสธ/ยกเลิก
+        allowed_actions:
+          type: array
+          items: {$ref: '#/components/schemas/BookingAction'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    BookingEvent:
+      type: object
+      required: [id, at, event_type, to_status, actor_name]
+      properties:
+        id: {type: integer, format: int64}
+        at: {type: string, format: date-time}
+        event_type: {$ref: '#/components/schemas/BookingEventType'}
+        from_status:
+          allOf: [{$ref: '#/components/schemas/BookingStatus'}]
+          nullable: true
+        to_status: {$ref: '#/components/schemas/BookingStatus'}
+        actor_name: {type: string}
+        note: {type: string, nullable: true}
+    BookingDetail:
+      allOf:
+        - $ref: '#/components/schemas/Booking'
+        - type: object
+          required: [events]
+          properties:
+            events:
+              type: array
+              description: ประวัติเรียงเก่า → ใหม่
+              items: {$ref: '#/components/schemas/BookingEvent'}
+    BookingSummary:
+      type: object
+      description: แถวในรายการ (หน้า manage)
+      required: [id, booking_no, status, version, requester_name, requester_organization_name, purpose, start_at, end_at, passenger_count, allowed_actions, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        booking_no: {type: string}
+        status: {$ref: '#/components/schemas/BookingStatus'}
+        version: {type: integer}
+        requester_name: {type: string}
+        requester_organization_name: {type: string}
+        purpose: {type: string}
+        start_at: {type: string, format: date-time}
+        end_at: {type: string, format: date-time}
+        passenger_count: {type: integer}
+        vehicle_plate: {type: string, nullable: true}
+        driver_name: {type: string, nullable: true}
+        allowed_actions:
+          type: array
+          items: {$ref: '#/components/schemas/BookingAction'}
+        created_at: {type: string, format: date-time}
+    BookingPage:
+      type: object
+      required: [items, page, page_size, total, status_counts]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/BookingSummary'}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+        status_counts:
+          type: object
+          description: จำนวนใบแยกตามสถานะ (ตามตัวกรองอื่น ยกเว้น `status`)
+          additionalProperties: {type: integer}
+
+    # ----------------------------------------------------------- commands
+    OptionalNoteRequest:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1}
+        note: {type: string, maxLength: 1000, nullable: true}
+    NoteRequiredRequest:
+      type: object
+      required: [version, note]
+      properties:
+        version: {type: integer, minimum: 1}
+        note: {type: string, minLength: 1, maxLength: 1000}
+    ResubmitRequest:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1}
+        changes: {$ref: '#/components/schemas/BookingChanges'}
+    AssignRequest:
+      type: object
+      required: [version, vehicle_id, driver_id]
+      properties:
+        version: {type: integer, minimum: 1}
+        vehicle_id: {type: string, format: uuid}
+        driver_id: {type: string, format: uuid}
+    CompleteRequest:
+      type: object
+      required: [version, km_start, km_end]
+      properties:
+        version: {type: integer, minimum: 1}
+        km_start: {$ref: '#/components/schemas/Odometer'}
+        km_end:
+          allOf: [{$ref: '#/components/schemas/Odometer'}]
+          description: ต้องมากกว่า `km_start`
+        km_start_override_reason:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: บังคับเมื่อ `km_start` ต่างจาก `km_start_suggested`
+
+    AssignmentOptions:
+      type: object
+      required: [vehicles, drivers]
+      properties:
+        vehicles:
+          type: array
+          items:
+            type: object
+            required: [vehicle, selectable, reasons]
+            properties:
+              vehicle: {$ref: '#/components/schemas/Vehicle'}
+              selectable: {type: boolean}
+              reasons:
+                type: array
+                items: {type: string, enum: [UNAVAILABLE, SEATS_TOO_FEW, TIME_CONFLICT]}
+        drivers:
+          type: array
+          items:
+            type: object
+            required: [driver, selectable, reasons]
+            properties:
+              driver: {$ref: '#/components/schemas/UserRef'}
+              selectable: {type: boolean}
+              reasons:
+                type: array
+                items: {type: string, enum: [TIME_CONFLICT]}
+
+    # ----------------------------------------------------------- calendar
+    CalendarEvent:
+      type: object
+      required: [booking_id, start_at, end_at, status, masked]
+      properties:
+        booking_id: {type: string, format: uuid}
+        start_at: {type: string, format: date-time}
+        end_at: {type: string, format: date-time}
+        status:
+          type: string
+          enum: [approved, assigned]
+        masked:
+          type: boolean
+          description: true = ผู้ใช้ปัจจุบันเห็นแค่ช่วงเวลา
+        detail:
+          type: object
+          description: มีเฉพาะ `approver` / `admin`
+          required: [booking_no, purpose, requester_name, organization_name]
+          properties:
+            booking_no: {type: string}
+            purpose: {type: string}
+            requester_name: {type: string}
+            organization_name: {type: string}
+
+    # ---------------------------------------------------------- settings
+    BookingSettings:
+      type: object
+      required: [min_lead]
+      properties:
+        min_lead:
+          type: object
+          description: จองล่วงหน้าขั้นต่ำ (ค่าเริ่มต้นที่เสนอ = 1 วันทำการ)
+          required: [working_days]
+          properties:
+            working_days: {type: integer, minimum: 0, maximum: 365}
+
+    # --------------------------------------------------------- dashboard
+    Dashboard:
+      type: object
+      required: [date, bookings_today, vehicles_total, vehicles_in_use_now, vehicles_unavailable]
+      properties:
+        date: {type: string, format: date, description: วันที่ตามเวลา Asia/Bangkok}
+        bookings_today:
+          type: integer
+          description: จำนวนใบ `assigned` ที่ช่วงเวลาทับวันนี้ (รวมใบคร่อมทั้งวัน)
+        vehicles_total: {type: integer}
+        vehicles_in_use_now:
+          type: integer
+          description: จำนวนรถที่มีใบ `assigned` ครอบคลุมเวลาปัจจุบัน
+        vehicles_unavailable: {type: integer}

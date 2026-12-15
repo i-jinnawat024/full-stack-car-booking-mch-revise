@@ -1,0 +1,19 @@
+<header>
+  <a class="brand" routerLink="/">ระบบจองรถ</a>
+  <nav aria-label="เมนูหลัก">
+    @for (item of nav(); track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="active">{{ item.label }}</a>
+    }
+  </nav>
+  <div class="who">
+    @if (user(); as u) {
+      <span>{{ u.first_name }} {{ u.last_name }} <small>({{ roleLabel() }} · {{ u.organization.short_name }})</small></span>
+    }
+    <a routerLink="/change-password" class="link">เปลี่ยนรหัสผ่าน</a>
+    <button type="button" class="link" (click)="logout()">ออกจากระบบ</button>
+  </div>
+</header>
+
+<main>
+  <router-outlet />
+</main>

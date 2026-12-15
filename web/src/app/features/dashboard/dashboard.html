@@ -1,0 +1,23 @@
+<h1>ภาพรวมวันนี้</h1>
+
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+
+@if (data(); as d) {
+  <p class="date">{{ d.date }} (เวลา Asia/Bangkok)</p>
+  <dl>
+    <div>
+      <dt>ใบจองที่ใช้รถวันนี้</dt>
+      <dd>{{ d.bookings_today }}</dd>
+    </div>
+    <div>
+      <dt>รถกำลังใช้งานตอนนี้</dt>
+      <dd>{{ d.vehicles_in_use_now }} / {{ d.vehicles_total }}</dd>
+    </div>
+    <div>
+      <dt>รถที่ใช้งานไม่ได้</dt>
+      <dd>{{ d.vehicles_unavailable }}</dd>
+    </div>
+  </dl>
+}

@@ -1,0 +1,5 @@
+bin/
+*.test
+.git
+db/tests/
+README.md

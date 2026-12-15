@@ -1,0 +1,58 @@
+<p><a routerLink="/bookings">← ใบจองทั้งหมด</a></p>
+
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+
+@if (booking(); as b) {
+  <header>
+    <h1>ใบจอง {{ b.booking_no }}</h1>
+    <span class="badge" [attr.data-status]="b.status">{{ statusLabel[b.status] }}</span>
+  </header>
+
+  @if (b.last_note) {
+    <p class="note"><strong>หมายเหตุล่าสุด:</strong> {{ b.last_note }}</p>
+  }
+
+  <app-booking-actions [booking]="b" (refresh)="load()" />
+
+  <dl>
+    <dt>ผู้จอง</dt>
+    <dd>{{ b.requester.name }} ({{ b.requester.organization_name }}) โทร {{ b.requester.mobile }}</dd>
+    <dt>วัตถุประสงค์</dt>
+    <dd>{{ b.purpose }}</dd>
+    <dt>เส้นทาง</dt>
+    <dd>{{ b.origin }} → {{ b.destination }}</dd>
+    <dt>ช่วงเวลา</dt>
+    <dd>{{ b.start_at | bangkokTime }} – {{ b.end_at | bangkokTime }}</dd>
+    <dt>ผู้โดยสาร ({{ b.passenger_count }})</dt>
+    <dd>{{ b.passengers.join(', ') }}</dd>
+    <dt>ค่าตอบแทนล่วงเวลา</dt>
+    <dd>{{ b.overtime_compensation.requested ? 'เบิก: ' + (b.overtime_compensation.detail ?? '') : 'ไม่เบิก' }}</dd>
+    @if (b.approval; as a) {
+      <dt>ผู้อนุมัติ</dt>
+      <dd>{{ a.approver_name }} ({{ a.approved_at | bangkokTime }})</dd>
+    }
+    @if (b.assignment; as a) {
+      <dt>รถ / คนขับ</dt>
+      <dd>{{ a.vehicle_plate }} / {{ a.driver_name }} (จัดโดย {{ a.fleet_admin_name }})</dd>
+    }
+    @if (b.completion; as c) {
+      <dt>เลขไมล์</dt>
+      <dd>{{ c.km_start }} → {{ c.km_end }} (รวม {{ c.total_km }} กม.)@if (c.km_start_override_reason) { — แก้เลขเริ่ม: {{ c.km_start_override_reason }} }</dd>
+    }
+  </dl>
+
+  <h2>ประวัติ</h2>
+  <ol class="events">
+    @for (e of b.events; track e.id) {
+      <li>
+        <time>{{ e.at | bangkokTime }}</time>
+        <strong>{{ eventLabel[e.event_type] }}</strong> โดย {{ e.actor_name }}
+        @if (e.note) {
+          <span class="muted">— {{ e.note }}</span>
+        }
+      </li>
+    }
+  </ol>
+}

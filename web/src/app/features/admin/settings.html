@@ -1,0 +1,24 @@
+<header class="page-head"><h1>ค่าตั้งการจอง</h1></header>
+
+@if (notice(); as n) {
+  <p class="ok" role="status">{{ n }}</p>
+}
+
+@if (loaded()) {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <label>
+      จองล่วงหน้าอย่างน้อย (วันทำการ)
+      <input type="number" min="0" max="365" step="1" formControlName="workingDays" />
+    </label>
+    <p class="muted">0 = จองได้ทันทีตราบใดที่เวลาเริ่มยังไม่ผ่านไป</p>
+    @if (form.touched && form.invalid) {
+      <p class="field-error">ต้องเป็นจำนวนเต็ม 0–365</p>
+    }
+    <app-form-error [message]="error()" [fields]="fields()" />
+    <div class="form-actions">
+      <button type="submit" [disabled]="busy()">{{ busy() ? 'กำลังบันทึก…' : 'บันทึก' }}</button>
+    </div>
+  </form>
+} @else {
+  <app-form-error [message]="error()" />
+}

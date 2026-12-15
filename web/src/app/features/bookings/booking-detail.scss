@@ -1,0 +1,72 @@
+header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+}
+
+.badge {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--border);
+  font-size: 0.875rem;
+
+  &[data-status='pending_approval'] {
+    background: var(--warn-bg);
+  }
+  &[data-status='assigned'],
+  &[data-status='completed'] {
+    background: var(--ok-bg);
+  }
+  &[data-status='rejected'],
+  &[data-status='fleet_rejected'],
+  &[data-status='cancelled'] {
+    background: var(--bad-bg);
+  }
+}
+
+.note {
+  padding: 0.5rem 0.75rem;
+  background: var(--warn-bg);
+  border-radius: var(--radius);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  gap: 0.5rem 1rem;
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+.events {
+  padding-left: 1.25rem;
+
+  time {
+    margin-right: 0.5rem;
+    color: var(--muted);
+  }
+}
+
+.muted {
+  color: var(--muted);
+}

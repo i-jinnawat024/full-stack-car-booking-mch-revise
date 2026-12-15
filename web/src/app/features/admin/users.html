@@ -1,0 +1,160 @@
+<header class="page-head">
+  <h1>ผู้ใช้</h1>
+  <button type="button" (click)="openCreate()" [disabled]="orgs().length === 0" [attr.title]="orgs().length === 0 ? 'ต้องมีหน่วยงานอย่างน้อย 1 แห่งก่อน' : null">+ เพิ่มสมาชิก</button>
+</header>
+
+@if (notice(); as n) {
+  <p class="ok" role="status">{{ n }}</p>
+}
+
+@if (panel(); as p) {
+  @if (p.kind === 'reset') {
+    <form class="card" (submit)="$event.preventDefault(); doReset()" novalidate>
+      <h2>ตั้งรหัสผ่านชั่วคราวให้ {{ p.user.first_name }} {{ p.user.last_name }}</h2>
+      <label>
+        รหัสผ่านชั่วคราว (8 ตัวอักษรขึ้นไป)
+        <input type="password" autocomplete="new-password" [formControl]="resetPassword" />
+      </label>
+      @if (resetPassword.touched && resetPassword.invalid) {
+        <p class="field-error">รหัสผ่านต้องยาว 8–128 ตัวอักษร</p>
+      }
+      <app-form-error [message]="error()" [fields]="fields()" />
+      <div class="form-actions">
+        <button type="submit" [disabled]="busy()">ตั้งรหัสผ่าน</button>
+        <button type="button" class="link" (click)="close()">ยกเลิก</button>
+      </div>
+    </form>
+  } @else {
+    <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <h2>{{ p.kind === 'create' ? 'เพิ่มสมาชิก' : 'แก้ไข ' + p.user.employee_id }}</h2>
+      <div class="grid2">
+        <label>
+          รหัสพนักงาน
+          <input type="text" formControlName="employeeId" [attr.readonly]="p.kind === 'edit' ? '' : null" autocomplete="off" />
+        </label>
+        @if (p.kind === 'create') {
+          <label>
+            รหัสผ่านเริ่มต้น (8 ตัวอักษรขึ้นไป)
+            <input type="password" formControlName="password" autocomplete="new-password" />
+          </label>
+        }
+        <label>
+          ชื่อ
+          <input type="text" formControlName="firstName" />
+        </label>
+        <label>
+          นามสกุล
+          <input type="text" formControlName="lastName" />
+        </label>
+        <label>
+          หน่วยงาน
+          <select formControlName="organizationId">
+            @for (o of orgs(); track o.id) {
+              <option [value]="o.id">{{ o.name }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          สิทธิ์
+          <select formControlName="role">
+            @for (r of roles; track r) {
+              <option [value]="r">{{ roleLabel[r] }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          เบอร์โทร (10 หลัก)
+          <input type="tel" formControlName="mobile" inputmode="numeric" />
+        </label>
+        <label>
+          อีเมล (ไม่บังคับ)
+          <input type="email" formControlName="email" />
+        </label>
+      </div>
+      @if (p.kind === 'edit') {
+        <label class="check">
+          <input type="checkbox" formControlName="isActive" />
+          เปิดใช้งานบัญชี (ปิดแล้วเซสชันของผู้ใช้ถูกยกเลิก)
+        </label>
+        <p class="muted">การแก้ไขไม่กระทบใบจองเก่า เพราะใบจองเก็บชื่อและหน่วยงานตอนยื่นไว้</p>
+      }
+      @if (form.touched && form.invalid) {
+        <p class="field-error">กรุณากรอกข้อมูลให้ครบ: รหัสพนักงาน ชื่อ นามสกุล หน่วยงาน เบอร์โทร 10 หลัก (และรหัสผ่านอย่างน้อย 8 ตัวอักษรเมื่อเพิ่มสมาชิก)</p>
+      }
+      <app-form-error [message]="error()" [fields]="fields()" />
+      <div class="form-actions">
+        <button type="submit" [disabled]="busy()">{{ busy() ? 'กำลังบันทึก…' : 'บันทึก' }}</button>
+        <button type="button" class="link" (click)="close()">ยกเลิก</button>
+      </div>
+    </form>
+  }
+} @else {
+  <app-form-error [message]="error()" />
+}
+
+<form class="toolbar" [formGroup]="filter" (ngSubmit)="load()">
+  <label>
+    ค้นหา (ชื่อ/รหัส/หน่วยงาน)
+    <input type="search" formControlName="q" />
+  </label>
+  <label>
+    สิทธิ์
+    <select formControlName="role" (change)="load()">
+      <option value="">ทั้งหมด</option>
+      @for (r of roles; track r) {
+        <option [value]="r">{{ roleLabel[r] }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    หน่วยงาน
+    <select formControlName="organizationId" (change)="load()">
+      <option value="">ทั้งหมด</option>
+      @for (o of orgs(); track o.id) {
+        <option [value]="o.id">{{ o.short_name }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    สถานะบัญชี
+    <select formControlName="active" (change)="load()">
+      <option value="">ทั้งหมด</option>
+      <option value="true">ใช้งาน</option>
+      <option value="false">ปิดใช้งาน</option>
+    </select>
+  </label>
+  <button type="submit">ค้นหา</button>
+</form>
+
+@if (data(); as d) {
+  @if (d.items.length === 0) {
+    <p class="muted">ไม่พบสมาชิก</p>
+  } @else {
+    <table class="data-table">
+      <thead>
+        <tr><th>รหัส</th><th>ชื่อ</th><th>หน่วยงาน</th><th>สิทธิ์</th><th>เบอร์โทร</th><th>สถานะ</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (u of d.items; track u.id) {
+          <tr>
+            <td>{{ u.employee_id }}</td>
+            <td>{{ u.first_name }} {{ u.last_name }}@if (u.id === me()?.id) { <small>(คุณ)</small> }</td>
+            <td>{{ u.organization.short_name }}</td>
+            <td>{{ roleLabel[u.role] }}</td>
+            <td>{{ u.mobile_number }}</td>
+            <td>{{ u.is_active ? 'ใช้งาน' : 'ปิดใช้งาน' }}@if (u.must_change_password) { <small>· รอเปลี่ยนรหัสผ่าน</small> }</td>
+            <td class="row-actions">
+              <button type="button" class="link" (click)="openEdit(u)">แก้ไข</button>
+              <button type="button" class="link" (click)="openReset(u)">รีเซ็ตรหัสผ่าน</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <nav class="pager" aria-label="เลือกหน้า">
+      <button type="button" (click)="goto(-1)" [disabled]="page() <= 1">ก่อนหน้า</button>
+      <span>หน้า {{ page() }} / {{ pages() }} (ทั้งหมด {{ d.total }} คน)</span>
+      <button type="button" (click)="goto(1)" [disabled]="page() >= pages()">ถัดไป</button>
+    </nav>
+  }
+}

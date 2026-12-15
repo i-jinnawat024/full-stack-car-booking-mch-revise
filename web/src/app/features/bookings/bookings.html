@@ -1,0 +1,111 @@
+<header class="top">
+  <h1>ใบจอง</h1>
+  <a class="btn" routerLink="/bookings/new">+ ขอใช้รถ</a>
+</header>
+
+<form class="filters" [formGroup]="form" (ngSubmit)="apply()" role="search" aria-label="ค้นหาใบจอง">
+  <label class="wide">
+    ค้นหา
+    <input type="search" formControlName="q" maxlength="100" placeholder="เลขใบจอง วัตถุประสงค์ ผู้จอง ทะเบียน คนขับ" />
+  </label>
+  @if (canFilterOrg) {
+    <label>
+      หน่วยงานของผู้จอง
+      <select formControlName="org" (change)="apply()">
+        <option value="">ทั้งหมด</option>
+        @for (o of orgs(); track o.id) {
+          <option [value]="o.id">{{ o.name }}</option>
+        }
+      </select>
+    </label>
+  }
+  <label>
+    เดินทางตั้งแต่วันที่
+    <input type="date" formControlName="from" />
+  </label>
+  <label>
+    ถึงวันที่
+    <input type="date" formControlName="to" />
+  </label>
+  <label>
+    เรียง
+    <select formControlName="sort" (change)="apply()">
+      @for (s of sorts; track s) {
+        <option [value]="s">{{ sortLabel[s] }}</option>
+      }
+    </select>
+  </label>
+  <div class="filter-actions">
+    <button type="submit">ค้นหา</button>
+    @if (filtered()) {
+      <button type="button" class="link" (click)="clear()">ล้างตัวกรอง</button>
+    }
+  </div>
+</form>
+@if (rangeProblem(); as problem) {
+  <p class="error" role="alert">{{ problem }}</p>
+}
+
+<div class="chips" role="group" aria-label="กรองตามสถานะ">
+  <button type="button" [class.on]="filters().status === null" (click)="pick(null)">ทั้งหมด <span>{{ totalAll() }}</span></button>
+  @for (s of statuses; track s) {
+    <button type="button" [class.on]="filters().status === s" (click)="pick(s)">{{ label[s] }} <span>{{ count(s) }}</span></button>
+  }
+</div>
+
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+
+@if (data(); as d) {
+  @if (d.items.length === 0) {
+    <p class="empty">
+      @if (filtered() || filters().status) {
+        ไม่พบใบจองตามตัวกรองนี้
+      } @else {
+        ไม่มีใบจอง
+      }
+    </p>
+  } @else {
+    <table [class.stale]="loading()">
+      <thead>
+        <tr>
+          <th>เลขใบจอง</th>
+          <th>ผู้จอง</th>
+          <th>วัตถุประสงค์</th>
+          <th>เริ่ม</th>
+          <th>สิ้นสุด</th>
+          <th>รถ / คนขับ</th>
+          <th>สถานะ</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (b of d.items; track b.id) {
+          <tr>
+            <td><a [routerLink]="['/bookings', b.id]">{{ b.booking_no }}</a></td>
+            <td>{{ b.requester_name }}<br /><small>{{ b.requester_organization_name }}</small></td>
+            <td>{{ b.purpose }}</td>
+            <td>{{ b.start_at | bangkokTime }}</td>
+            <td>{{ b.end_at | bangkokTime }}</td>
+            <td>
+              @if (b.vehicle_plate) {
+                {{ b.vehicle_plate }}<br /><small>{{ b.driver_name }}</small>
+              } @else {
+                <small>—</small>
+              }
+            </td>
+            <td><span class="badge" [attr.data-status]="b.status">{{ label[b.status] }}</span></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <nav class="pager" aria-label="เลือกหน้า">
+      <button type="button" (click)="go(-1)" [disabled]="filters().page <= 1">ก่อนหน้า</button>
+      <span>หน้า {{ filters().page }} / {{ pages() }} (ทั้งหมด {{ d.total }} ใบ)</span>
+      <button type="button" (click)="go(1)" [disabled]="filters().page >= pages()">ถัดไป</button>
+    </nav>
+  }
+} @else if (loading()) {
+  <p class="empty">กำลังโหลด…</p>
+}
