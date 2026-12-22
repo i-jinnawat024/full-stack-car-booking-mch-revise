@@ -3,9 +3,12 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type Dashboard as DashboardData } from '../../api/types';
 import { toApiError } from '../../core/api-error';
+import { Calendar } from '../calendar/calendar';
 
+/** The fleet manager's part of the home page. */
 @Component({
   selector: 'app-dashboard',
+  imports: [Calendar],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

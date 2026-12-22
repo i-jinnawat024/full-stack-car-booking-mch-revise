@@ -20,6 +20,7 @@ export class Login {
     employeeId: ['', [Validators.required]],
     password: ['', [Validators.required]],
   });
+  protected readonly showPassword = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 

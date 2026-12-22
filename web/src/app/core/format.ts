@@ -1,5 +1,6 @@
 import { Pipe, type PipeTransform } from '@angular/core';
 import type { BookingStatus, Role } from '../api/types';
+import { bangkokToday } from './calendar';
 
 const BANGKOK = 'Asia/Bangkok';
 
@@ -79,3 +80,22 @@ export const REASON_LABEL = {
   SEATS_TOO_FEW: 'ที่นั่งไม่พอ',
   TIME_CONFLICT: 'ชนเวลากับใบอื่น',
 } as const;
+
+const tripDay = new Intl.DateTimeFormat('th-TH', { timeZone: BANGKOK, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const tripClock = new Intl.DateTimeFormat('en-GB', { timeZone: BANGKOK, hour: '2-digit', minute: '2-digit' });
+
+/** When a trip runs, without repeating the date when it starts and ends on the same Bangkok day. */
+export function tripTime(startAt: string, endAt: string): string {
+  const [start, end] = [new Date(startAt), new Date(endAt)];
+  const [startDay, endDay] = [tripDay.format(start), tripDay.format(end)];
+  return startDay === endDay
+    ? `${startDay} เวลา ${tripClock.format(start)}–${tripClock.format(end)}\u00a0น.`
+    : `${startDay} ${tripClock.format(start)}\u00a0น. ถึง ${endDay} ${tripClock.format(end)}\u00a0น.`;
+}
+
+/** How far off a trip is, counted in Bangkok calendar days. */
+export function tripCountdown(startAt: string, now: Date = new Date()): string {
+  const days = Math.round((Date.parse(bangkokToday(new Date(startAt))) - Date.parse(bangkokToday(now))) / 86_400_000);
+  if (Date.parse(startAt) <= now.getTime()) return 'เริ่มเดินทางแล้ว';
+  return days === 0 ? 'วันนี้' : days === 1 ? 'พรุ่งนี้' : `อีก ${days} วัน`;
+}

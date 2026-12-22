@@ -1,117 +1,12 @@
-.top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-
-  h1 {
-    margin: 0;
-    font-size: 1.5rem;
-  }
-}
-
-.btn {
-  padding: 0.5rem 1rem;
-  color: #fff;
-  background: var(--accent);
-  border-radius: var(--radius);
-  text-decoration: none;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-
-  button {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 0.25rem 0.75rem;
-
-    &.on {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    span {
-      margin-left: 0.25rem;
-      opacity: 0.75;
-    }
-  }
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--surface);
-
-  &.stale {
-    opacity: 0.6;
-  }
-
-  th,
-  td {
-    padding: 0.5rem 0.75rem;
-    text-align: left;
-    vertical-align: top;
-    border-bottom: 1px solid var(--border);
-  }
-
-  small {
-    color: var(--muted);
-  }
-}
-
-.badge {
-  display: inline-block;
-  padding: 0.125rem 0.5rem;
-  border-radius: 999px;
-  background: var(--border);
-  font-size: 0.875rem;
-  white-space: nowrap;
-
-  &[data-status='pending_approval'] {
-    background: var(--warn-bg);
-  }
-  &[data-status='assigned'],
-  &[data-status='completed'] {
-    background: var(--ok-bg);
-  }
-  &[data-status='rejected'],
-  &[data-status='fleet_rejected'],
-  &[data-status='cancelled'] {
-    background: var(--bad-bg);
-  }
-}
-
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin-top: 1rem;
-}
-
-.empty {
-  color: var(--muted);
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.75rem;
-  margin-bottom: 1rem;
+  margin-bottom: 1.25rem;
 
   label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.875rem;
+    margin: 0;
   }
 
   .wide {
@@ -122,5 +17,153 @@ table {
     display: flex;
     align-items: center;
     gap: 0.75rem;
+
+    button[type] {
+      margin: 0;
+    }
+
+    button[type='submit'] {
+      min-height: 2.75rem;
+    }
+  }
+}
+
+details {
+  flex-basis: 100%;
+
+  summary {
+    width: fit-content;
+    color: var(--accent);
+    cursor: pointer;
+  }
+}
+
+.more {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+
+  button {
+    padding: 0.25rem 0.875rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--control);
+    border-radius: 999px;
+
+    &.none {
+      color: var(--muted);
+      border-color: var(--border);
+    }
+
+    &.on {
+      color: #fff;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    span {
+      margin-left: 0.25rem;
+      font-weight: 700;
+    }
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+
+  &.stale {
+    opacity: 0.6;
+  }
+
+  th,
+  td {
+    padding: 0.75rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--border);
+  }
+
+  small {
+    color: var(--muted);
+  }
+}
+
+.empty {
+  color: var(--muted);
+}
+
+// On a phone each booking reads as its own slip instead of a table you scroll sideways.
+@media (max-width: 800px) {
+  .chips {
+    flex-wrap: nowrap;
+    margin-inline: -1rem;
+    padding: 0.25rem 1rem;
+    overflow-x: auto;
+
+    button {
+      flex: none;
+    }
+  }
+
+  .list {
+    background: none;
+    border: 0;
+
+    thead {
+      display: none;
+    }
+
+    table,
+    tbody {
+      display: block;
+    }
+
+    tr {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      margin-bottom: 0.75rem;
+      padding: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+
+      br {
+        display: none;
+      }
+
+      small {
+        margin-left: 0.375rem;
+      }
+
+      &[data-label]::before {
+        display: inline-block;
+        min-width: 5.5rem;
+        color: var(--muted);
+        content: attr(data-label);
+      }
+    }
+
+    // The slip opens with what the trip is for, then the details.
+    td:first-child,
+    .purpose {
+      order: -1;
+      font-size: 1.125rem;
+      font-weight: 700;
+    }
   }
 }

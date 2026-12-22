@@ -42,6 +42,8 @@ export class Bookings {
     to: [this.filters().to],
     sort: [this.filters().sort as Sort],
   });
+  /** Shown from the start when the link that opened the page already uses one of them. */
+  protected readonly moreOpen = !!(this.filters().org || this.filters().from || this.filters().to || this.filters().sort !== 'priority');
   protected readonly rangeProblem = signal<string | null>(null);
   protected readonly filtered = computed(() => isFiltered(this.filters()));
 

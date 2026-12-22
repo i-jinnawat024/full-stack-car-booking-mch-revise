@@ -1,9 +1,9 @@
 <div class="bar">
   @if (canEdit()) {
-    <a class="btn" [routerLink]="['/bookings', booking().id, 'edit']">แก้ไข</a>
+    <a class="edit" [routerLink]="['/bookings', booking().id, 'edit']">แก้ไข</a>
   }
   @for (b of buttons(); track b.action) {
-    <button type="button" [class.on]="active() === b.action" [attr.data-action]="b.action" (click)="open(b.action)">{{ b.label }}</button>
+    <button type="button" [class.on]="active() === b.action" [class.quiet]="b.quiet" [class.danger]="b.danger" [attr.data-action]="b.action" (click)="open(b.action)">{{ b.label }}</button>
   }
 </div>
 

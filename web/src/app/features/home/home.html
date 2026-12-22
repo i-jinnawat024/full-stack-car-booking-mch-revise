@@ -1,0 +1,79 @@
+<header class="page-head">
+  <h1>หน้าหลัก</h1>
+  <a class="btn" routerLink="/bookings/new">ขอใช้รถ</a>
+</header>
+
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+} @else if (loading()) {
+  <p class="muted">กำลังโหลด…</p>
+}
+
+@for (q of queues(); track q.title) {
+  @if (q.items.length > 0) {
+    <section class="queue">
+      <h2>{{ q.title }} <span class="count">{{ q.items.length }}</span></h2>
+      <ul>
+        @for (b of q.items; track b.id) {
+          <li>
+            <div>
+              <strong>{{ b.purpose }}</strong>
+              <span>{{ tripTime(b.start_at, b.end_at) }}</span>
+              <span class="muted">{{ b.requester_name }} ({{ b.requester_organization_name }}) ผู้โดยสาร {{ b.passenger_count }} คน</span>
+            </div>
+            <a class="btn" [routerLink]="['/bookings', b.id]" [attr.aria-label]="q.verb + ' ใบ ' + b.booking_no">{{ q.verb }}</a>
+          </li>
+        }
+      </ul>
+    </section>
+  } @else if (q.empty) {
+    <section class="clear">
+      <h2>{{ q.title }}</h2>
+      <p class="muted">{{ q.empty }}</p>
+    </section>
+  }
+}
+
+@if (travels && !loading() && !error()) {
+  <section>
+    <h2>เที่ยวถัดไป</h2>
+    @if (next(); as b) {
+      <a class="next" [routerLink]="['/bookings', b.id]" [attr.aria-label]="'ดูใบจอง ' + b.booking_no"><app-trip-sign [booking]="b" /></a>
+      <dl class="facts">
+        <div><dt>ออกเดินทาง</dt><dd>{{ tripCountdown(b.start_at) }}</dd></div>
+        <div><dt>สถานะ</dt><dd><span class="badge" [attr.data-status]="b.status">{{ statusLabel[b.status] }}</span></dd></div>
+        @if (b.assignment; as a) {
+          <div><dt>รถ</dt><dd><span class="plate">{{ a.vehicle_plate }}</span></dd></div>
+          @if (role === 'driver') {
+            <div><dt>ผู้จอง</dt><dd>{{ b.requester.name }} <a [href]="'tel:' + b.requester.mobile">โทร {{ b.requester.mobile }}</a></dd></div>
+          } @else {
+            <div><dt>คนขับ</dt><dd>{{ a.driver_name }} <a [href]="'tel:' + a.driver_mobile">โทร {{ a.driver_mobile }}</a></dd></div>
+          }
+        }
+      </dl>
+    } @else if (role === 'driver') {
+      <p class="blank">ยังไม่มีงานขับรถ เมื่อผู้จัดรถเลือกคุณเป็นคนขับ งานจะขึ้นที่นี่</p>
+    } @else {
+      <p class="blank">ยังไม่มีเที่ยวเดินทาง กด "ขอใช้รถ" เพื่อยื่นใบจองใบแรก</p>
+    }
+  </section>
+
+  @if (later().length > 0) {
+    <section>
+      <h2>เที่ยวหลังจากนั้น</h2>
+      <ul class="later">
+        @for (b of later(); track b.id) {
+          <li>
+            <a [routerLink]="['/bookings', b.id]">{{ b.purpose }}</a>
+            <span>{{ tripTime(b.start_at, b.end_at) }}</span>
+            <span class="badge" [attr.data-status]="b.status">{{ statusLabel[b.status] }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}
+
+@if (role === 'admin') {
+  <app-dashboard />
+}
