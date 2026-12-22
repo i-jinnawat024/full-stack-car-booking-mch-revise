@@ -68,39 +68,64 @@ export class Home {
   }
 
   private async loadApprovals(): Promise<void> {
-    const pending = await this.list({ status: 'pending_approval' });
-    // Your own booking is in the list too, but someone else has to approve it.
-    this.queues.set([
-      { title: 'รอคุณอนุมัติ', verb: 'ตรวจและอนุมัติ', empty: 'ไม่มีใบจองรออนุมัติ', items: allowing(pending, 'approve') },
-    ]);
+    const [pending, returned] = await Promise.all([this.list({ status: 'pending_approval' }), this.returned()]);
+    this.queues.set([toApprove(pending, 'ไม่มีใบจองรออนุมัติ'), returned]);
   }
 
   private async loadFleet(): Promise<void> {
     const now = new Date();
-    const [approved, started] = await Promise.all([
+    const [pending, approved, started, returned] = await Promise.all([
+      this.list({ status: 'pending_approval' }),
       this.list({ status: 'approved' }),
       this.list({ status: 'assigned', start_to: now.toISOString() }),
+      this.returned(),
     ]);
     const finished = started.filter((b) => Date.parse(b.end_at) <= now.getTime());
     this.queues.set([
       { title: 'รอจัดรถ', verb: 'จัดรถ', empty: 'ไม่มีใบจองรอจัดรถ', items: allowing(approved, 'assign') },
       { title: 'กลับมาแล้ว รอบันทึกเลขไมล์', verb: 'บันทึกเลขไมล์', empty: null, items: allowing(finished, 'complete') },
+      toApprove(pending, null), // an admin may approve only what an approver booked
+      returned,
     ]);
   }
 
   private async loadTrips(): Promise<void> {
-    const all = await this.list({ start_from: dayRange(addDays(bangkokToday(), -LOOK_BACK_DAYS)).from });
-    this.queues.set([{ title: 'ผู้จัดรถส่งกลับ รอคุณแก้ไข', verb: 'แก้ไขและยื่นใหม่', empty: null, items: allowing(all, 'resubmit') }]);
-    const trips = all.filter((b) => UPCOMING.includes(b.status) && Date.parse(b.end_at) > Date.now());
+    const [live, returned] = await Promise.all([this.list({ status: UPCOMING, start_from: lookBack() }), this.returned()]);
+    this.queues.set([returned]);
+    const now = Date.now();
+    // Once the start has passed, only a booking that got a car is really a trip.
+    const trips = live.filter((b) => Date.parse(b.end_at) > now && (b.status === 'assigned' || Date.parse(b.start_at) > now));
     if (trips.length > 0) this.next.set(await this.bookings.get(trips[0].id));
     this.trips.set(trips);
   }
 
-  private async list(filter: Record<string, string>): Promise<BookingSummary[]> {
-    const params = new HttpParams({ fromObject: { page: 1, page_size: 50, sort: 'start_asc', ...filter } });
-    return (await firstValueFrom(this.http.get<BookingPage>(`${API_BASE}/bookings`, { params }))).items;
+  /** Every role can book a car, so every role can get a booking sent back. */
+  private async returned(): Promise<Queue> {
+    const items = await this.list({ status: 'fleet_rejected', start_from: lookBack() });
+    return { title: 'ผู้จัดรถส่งกลับ รอคุณแก้ไข', verb: 'แก้ไขและยื่นใหม่', empty: null, items: allowing(items, 'resubmit') };
+  }
+
+  /** All matching bookings, earliest first. Reads every page: a queue cut short would hide work. */
+  private async list(filter: Record<string, string | readonly string[]>): Promise<BookingSummary[]> {
+    const items: BookingSummary[] = [];
+    for (let page = 1; ; page++) {
+      const params = new HttpParams({ fromObject: { page, page_size: 100, sort: 'start_asc', ...filter } });
+      const res = await firstValueFrom(this.http.get<BookingPage>(`${API_BASE}/bookings`, { params }));
+      items.push(...res.items);
+      if (res.items.length === 0 || items.length >= res.total) return items;
+    }
   }
 }
+
+const lookBack = () => dayRange(addDays(bangkokToday(), -LOOK_BACK_DAYS)).from;
+
+/** Your own booking is in the list too, but someone else has to approve it. */
+const toApprove = (pending: BookingSummary[], empty: string | null): Queue => ({
+  title: 'รอคุณอนุมัติ',
+  verb: 'ตรวจและอนุมัติ',
+  empty,
+  items: allowing(pending, 'approve'),
+});
 
 /** The server decides who may act; a row is only "waiting for you" if it says you can. */
 const allowing = (items: BookingSummary[], action: BookingAction) => items.filter((b) => b.allowed_actions.includes(action));

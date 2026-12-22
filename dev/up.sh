@@ -18,8 +18,12 @@ if [ "${1:-}" = reset ]; then
   exit 0
 fi
 
-# Angular 22 ต้องใช้ Node >= 22.22.3 / 24.15 / 26
-if [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -lt 22 ]; then
+# Angular 22 รองรับ Node ^22.22.3 || ^24.15.0 || >=26.0.0
+node_ok() {
+  node -e 'const [a, b, c] = process.versions.node.split(".").map(Number);
+    process.exit(a >= 26 || (a === 24 && b >= 15) || (a === 22 && (b > 22 || (b === 22 && c >= 3))) ? 0 : 1)' 2>/dev/null
+}
+if ! node_ok; then
   # shellcheck disable=SC1091
   . "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
   nvm use 26 >/dev/null

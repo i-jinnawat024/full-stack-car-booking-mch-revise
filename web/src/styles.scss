@@ -101,7 +101,8 @@ button {
   border-radius: var(--radius);
   cursor: pointer;
 
-  &:hover:enabled:not(.link, .btn-outline) {
+  // `:where` adds no weight, so any button with its own background keeps it on hover.
+  &:where(:hover:enabled) {
     background-color: var(--accent-deep);
   }
 
