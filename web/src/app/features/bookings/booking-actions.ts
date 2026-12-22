@@ -54,7 +54,13 @@ export class BookingActions {
   protected readonly buttons = computed(() =>
     this.booking()
       .allowed_actions.filter((a): a is PanelAction => a !== 'edit')
-      .map((a) => ({ action: a, label: this.label(a) })),
+      .map((a) => {
+        const danger = a === 'reject' || a === 'fleet_reject' || a === 'cancel';
+        // One solid button at most: the step that moves the booking forward.
+        const quiet = danger || (a === 'assign' && this.booking().status === 'assigned');
+        return { action: a, label: this.label(a), danger, quiet };
+      })
+      .sort((a, b) => Number(a.danger) - Number(b.danger)),
   );
   protected readonly noteRequired = computed(() => {
     const a = this.active();

@@ -87,6 +87,23 @@ describe('Login', () => {
     expect((el.querySelector('button[type=submit]') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('shows and hides the password without submitting the form', async () => {
+    const f = setup();
+    await f.whenStable();
+    const el = f.nativeElement as HTMLElement;
+    fill(el, 'e1', 'secret123');
+    const input = el.querySelector<HTMLInputElement>('#password')!;
+    const toggle = el.querySelector<HTMLButtonElement>('.reveal')!;
+    expect(input.type).toBe('password');
+    toggle.click();
+    await f.whenStable();
+    expect([input.type, input.value]).toEqual(['text', 'secret123']);
+    toggle.click();
+    await f.whenStable();
+    expect(input.type).toBe('password');
+    http.expectNone('/api/v1/auth/login');
+  });
+
   it.each([
     ['/bookings?page=2', '/bookings?page=2'],
     ['//evil.example/phish', '/'],

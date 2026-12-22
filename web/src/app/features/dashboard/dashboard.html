@@ -1,23 +1,22 @@
-<h1>ภาพรวมวันนี้</h1>
-
 @if (error(); as message) {
   <p class="error" role="alert">{{ message }}</p>
 }
 
 @if (data(); as d) {
-  <p class="date">{{ d.date }} (เวลา Asia/Bangkok)</p>
+  <h2>รถวันนี้</h2>
   <dl>
     <div>
-      <dt>ใบจองที่ใช้รถวันนี้</dt>
-      <dd>{{ d.bookings_today }}</dd>
+      <dt>กำลังใช้งาน</dt>
+      <dd>{{ d.vehicles_in_use_now }} <small>จาก {{ d.vehicles_total }} คัน</small></dd>
     </div>
     <div>
-      <dt>รถกำลังใช้งานตอนนี้</dt>
-      <dd>{{ d.vehicles_in_use_now }} / {{ d.vehicles_total }}</dd>
+      <dt>ใบจองที่ใช้รถวันนี้</dt>
+      <dd>{{ d.bookings_today }} <small>ใบ</small></dd>
     </div>
     <div>
       <dt>รถที่ใช้งานไม่ได้</dt>
-      <dd>{{ d.vehicles_unavailable }}</dd>
+      <dd>{{ d.vehicles_unavailable }} <small>คัน</small></dd>
     </div>
   </dl>
 }
+<app-calendar embedded />

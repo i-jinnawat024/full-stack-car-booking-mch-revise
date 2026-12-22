@@ -25,7 +25,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./features/shell/shell').then((m) => m.Shell),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'bookings' },
+      { path: '', pathMatch: 'full', redirectTo: 'home' },
       {
         path: 'bookings',
         title: 'ใบจอง',
@@ -52,10 +52,9 @@ export const routes: Routes = [
         loadComponent: () => import('./features/calendar/calendar').then((m) => m.Calendar),
       },
       {
-        path: 'dashboard',
-        title: 'ภาพรวม',
-        canActivate: [roleGuard('admin')],
-        loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
+        path: 'home',
+        title: 'หน้าหลัก',
+        loadComponent: () => import('./features/home/home').then((m) => m.Home),
       },
       {
         path: 'vehicles',

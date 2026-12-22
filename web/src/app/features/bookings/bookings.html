@@ -1,6 +1,6 @@
-<header class="top">
+<header class="page-head">
   <h1>ใบจอง</h1>
-  <a class="btn" routerLink="/bookings/new">+ ขอใช้รถ</a>
+  <a class="btn" routerLink="/bookings/new">ขอใช้รถ</a>
 </header>
 
 <form class="filters" [formGroup]="form" (ngSubmit)="apply()" role="search" aria-label="ค้นหาใบจอง">
@@ -8,39 +8,44 @@
     ค้นหา
     <input type="search" formControlName="q" maxlength="100" placeholder="เลขใบจอง วัตถุประสงค์ ผู้จอง ทะเบียน คนขับ" />
   </label>
-  @if (canFilterOrg) {
-    <label>
-      หน่วยงานของผู้จอง
-      <select formControlName="org" (change)="apply()">
-        <option value="">ทั้งหมด</option>
-        @for (o of orgs(); track o.id) {
-          <option [value]="o.id">{{ o.name }}</option>
-        }
-      </select>
-    </label>
-  }
-  <label>
-    เดินทางตั้งแต่วันที่
-    <input type="date" formControlName="from" />
-  </label>
-  <label>
-    ถึงวันที่
-    <input type="date" formControlName="to" />
-  </label>
-  <label>
-    เรียง
-    <select formControlName="sort" (change)="apply()">
-      @for (s of sorts; track s) {
-        <option [value]="s">{{ sortLabel[s] }}</option>
-      }
-    </select>
-  </label>
   <div class="filter-actions">
     <button type="submit">ค้นหา</button>
     @if (filtered()) {
       <button type="button" class="link" (click)="clear()">ล้างตัวกรอง</button>
     }
   </div>
+  <details [open]="moreOpen">
+    <summary>ตัวกรองและการเรียงเพิ่มเติม</summary>
+    <div class="more">
+      @if (canFilterOrg) {
+        <label>
+          หน่วยงานของผู้จอง
+          <select formControlName="org" (change)="apply()">
+            <option value="">ทั้งหมด</option>
+            @for (o of orgs(); track o.id) {
+              <option [value]="o.id">{{ o.name }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label>
+        เดินทางตั้งแต่วันที่
+        <input type="date" formControlName="from" />
+      </label>
+      <label>
+        ถึงวันที่
+        <input type="date" formControlName="to" />
+      </label>
+      <label>
+        เรียง
+        <select formControlName="sort" (change)="apply()">
+          @for (s of sorts; track s) {
+            <option [value]="s">{{ sortLabel[s] }}</option>
+          }
+        </select>
+      </label>
+    </div>
+  </details>
 </form>
 @if (rangeProblem(); as problem) {
   <p class="error" role="alert">{{ problem }}</p>
@@ -49,7 +54,7 @@
 <div class="chips" role="group" aria-label="กรองตามสถานะ">
   <button type="button" [class.on]="filters().status === null" (click)="pick(null)">ทั้งหมด <span>{{ totalAll() }}</span></button>
   @for (s of statuses; track s) {
-    <button type="button" [class.on]="filters().status === s" (click)="pick(s)">{{ label[s] }} <span>{{ count(s) }}</span></button>
+    <button type="button" [class.on]="filters().status === s" [class.none]="count(s) === 0" (click)="pick(s)">{{ label[s] }} <span>{{ count(s) }}</span></button>
   }
 </div>
 
@@ -67,6 +72,7 @@
       }
     </p>
   } @else {
+    <div class="table-wrap list">
     <table [class.stale]="loading()">
       <thead>
         <tr>
@@ -83,13 +89,13 @@
         @for (b of d.items; track b.id) {
           <tr>
             <td><a [routerLink]="['/bookings', b.id]">{{ b.booking_no }}</a></td>
-            <td>{{ b.requester_name }}<br /><small>{{ b.requester_organization_name }}</small></td>
-            <td>{{ b.purpose }}</td>
-            <td>{{ b.start_at | bangkokTime }}</td>
-            <td>{{ b.end_at | bangkokTime }}</td>
-            <td>
+            <td data-label="ผู้จอง">{{ b.requester_name }}<br /><small>{{ b.requester_organization_name }}</small></td>
+            <td class="purpose">{{ b.purpose }}</td>
+            <td data-label="เริ่ม">{{ b.start_at | bangkokTime }}</td>
+            <td data-label="สิ้นสุด">{{ b.end_at | bangkokTime }}</td>
+            <td data-label="รถ / คนขับ">
               @if (b.vehicle_plate) {
-                {{ b.vehicle_plate }}<br /><small>{{ b.driver_name }}</small>
+                <span class="plate">{{ b.vehicle_plate }}</span><br /><small>{{ b.driver_name }}</small>
               } @else {
                 <small>—</small>
               }
@@ -99,6 +105,7 @@
         }
       </tbody>
     </table>
+    </div>
 
     <nav class="pager" aria-label="เลือกหน้า">
       <button type="button" (click)="go(-1)" [disabled]="filters().page <= 1">ก่อนหน้า</button>

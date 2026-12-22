@@ -1,5 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE, type CalendarEvent } from '../../api/types';
@@ -9,6 +9,7 @@ import { SessionService } from '../../core/session';
 import { isoToBangkokInput } from '../../core/time';
 
 const monthName = new Intl.DateTimeFormat('th-TH', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+const longDay = new Intl.DateTimeFormat('th-TH', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 export const WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] as const;
 
 interface Cell {
@@ -37,6 +38,9 @@ export class Calendar {
   private readonly http = inject(HttpClient);
   private readonly isAdmin = inject(SessionService).hasRole('admin');
 
+  /** Inside another page the title is a section heading, not a second h1. */
+  readonly embedded = input(false, { transform: booleanAttribute });
+
   protected readonly weekdays = WEEKDAYS;
   protected readonly today = bangkokToday();
   protected readonly view = signal({ year: Number(this.today.slice(0, 4)), month: Number(this.today.slice(5, 7)) });
@@ -63,6 +67,11 @@ export class Calendar {
 
   constructor() {
     effect(() => void this.load(this.view().year, this.view().month));
+  }
+
+  /** The phone layout is a list of days, where a bare number says too little. */
+  protected dayName(day: string): string {
+    return longDay.format(new Date(`${day}T00:00:00Z`));
   }
 
   protected move(delta: number): void {
