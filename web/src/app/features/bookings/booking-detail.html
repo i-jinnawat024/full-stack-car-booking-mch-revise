@@ -8,6 +8,7 @@
   <header>
     <h1>ใบจอง {{ b.booking_no }}</h1>
     <span class="badge" [attr.data-status]="b.status">{{ statusLabel[b.status] }}</span>
+    <a class="print" [routerLink]="['/bookings', b.id, 'print']">พิมพ์ใบขอใช้รถ</a>
   </header>
 
   @if (b.last_note) {
@@ -35,7 +36,7 @@
     }
     @if (b.assignment; as a) {
       <dt>รถ / คนขับ</dt>
-      <dd>{{ a.vehicle_plate }} / {{ a.driver_name }} (จัดโดย {{ a.fleet_admin_name }})</dd>
+      <dd>{{ a.vehicle_plate }} / {{ a.driver_name }} โทร {{ a.driver_mobile }} (จัดโดย {{ a.fleet_admin_name }})</dd>
     }
     @if (b.completion; as c) {
       <dt>เลขไมล์</dt>

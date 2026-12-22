@@ -216,6 +216,16 @@ func TestLifecycleAgainstRealDatabase(t *testing.T) {
 		b.Assignment.FleetAdminID != f.admin.UserID {
 		t.Errorf("assignment: %+v", b.Assignment)
 	}
+	// the driver's phone comes with the command's result, and follows later profile changes
+	if b.Assignment != nil && b.Assignment.DriverMobile != "0812345678" {
+		t.Errorf("driver mobile after assign: %q", b.Assignment.DriverMobile)
+	}
+	if _, err := f.pool.Exec(ctx, `UPDATE users SET mobile_number = '0877777777' WHERE id = $1::uuid`, f.driver.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if a := f.get(t, b.ID).Assignment; a == nil || a.DriverMobile != "0877777777" {
+		t.Errorf("driver mobile after a profile change: %+v", a)
+	}
 
 	b, err = f.svc.Complete(ctx, f.admin, b.ID, booking.CompleteInput{Version: b.Version, KMStart: 1000_00, KMEnd: 1100_50})
 	if err != nil {

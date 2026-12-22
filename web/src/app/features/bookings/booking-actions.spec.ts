@@ -170,7 +170,7 @@ describe('BookingActions', () => {
         booking({
           status: 'assigned',
           allowed_actions: ['assign'],
-          assignment: { vehicle_id: 'v1', vehicle_plate: 'กข 1234', driver_id: 'd1', driver_name: 'สมศักดิ์', fleet_admin_name: 'แอดมิน', assigned_at: '2026-12-01T00:00:00Z' },
+          assignment: { vehicle_id: 'v1', vehicle_plate: 'กข 1234', driver_id: 'd1', driver_name: 'สมศักดิ์', driver_mobile: '0811111111', fleet_admin_name: 'แอดมิน', assigned_at: '2026-12-01T00:00:00Z' },
         }),
       );
       await open('assign');

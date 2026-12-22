@@ -83,6 +83,17 @@ form button[type='submit'] {
   border-radius: var(--radius);
 }
 
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+
+  body {
+    background: none;
+  }
+}
+
 // ---- shared building blocks for list pages ----
 .page-head {
   display: flex;
