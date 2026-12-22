@@ -39,6 +39,7 @@ type assignmentJSON struct {
 	VehiclePlate   string    `json:"vehicle_plate"`
 	DriverID       string    `json:"driver_id"`
 	DriverName     string    `json:"driver_name"`
+	DriverMobile   string    `json:"driver_mobile"`
 	FleetAdminID   string    `json:"fleet_admin_id,omitempty"`
 	FleetAdminName string    `json:"fleet_admin_name"`
 	AssignedAt     time.Time `json:"assigned_at"`
@@ -162,7 +163,7 @@ func toBookingJSON(d booking.Detail) bookingJSON {
 	}
 	if a := b.Assignment; a != nil {
 		j.Assignment = &assignmentJSON{
-			VehicleID: a.VehicleID, VehiclePlate: a.VehiclePlate, DriverID: a.DriverID, DriverName: a.DriverName,
+			VehicleID: a.VehicleID, VehiclePlate: a.VehiclePlate, DriverID: a.DriverID, DriverName: a.DriverName, DriverMobile: a.DriverMobile,
 			FleetAdminID: a.FleetAdminID, FleetAdminName: a.FleetAdminName, AssignedAt: a.AssignedAt.UTC(),
 		}
 	}

@@ -99,6 +99,7 @@ type Assignment struct {
 	VehiclePlate   string
 	DriverID       string
 	DriverName     string
+	DriverMobile   string // the driver's current number, read from their profile by the store; not a snapshot
 	FleetAdminID   string
 	FleetAdminName string
 	AssignedAt     time.Time

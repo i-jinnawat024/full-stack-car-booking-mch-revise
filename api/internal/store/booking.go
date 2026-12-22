@@ -22,6 +22,7 @@ const bookingCols = `
   b.overtime_requested, b.overtime_detail,
   b.approver_id::text, b.approver_name, b.approved_at,
   b.vehicle_id::text, b.vehicle_plate, b.driver_id::text, b.driver_name,
+  (SELECT d.mobile_number FROM users d WHERE d.id = b.driver_id),
   b.fleet_admin_id::text, b.fleet_admin_name, b.assigned_at,
   (b.km_start_expected * 100)::bigint, (b.km_start * 100)::bigint, b.km_start_override_reason,
   (b.km_end * 100)::bigint, b.completed_at,
@@ -34,7 +35,8 @@ func scanBooking(row pgx.Row, requesterRole *string) (booking.Booking, error) {
 		overtimeDetail, approverID, approverName *string
 		approvedAt, assignedAt, completedAt      *time.Time
 		vehicleID, vehiclePlate, driverID        *string
-		driverName, fleetID, fleetName           *string
+		driverName, driverMobile                 *string
+		fleetID, fleetName                       *string
 		kmExpected, kmStart, kmEnd               *int64
 		kmReason                                 *string
 	)
@@ -44,7 +46,7 @@ func scanBooking(row pgx.Row, requesterRole *string) (booking.Booking, error) {
 		&b.Purpose, &b.Origin, &b.Destination, &b.StartAt, &b.EndAt, &b.Passengers,
 		&b.Overtime.Requested, &overtimeDetail,
 		&approverID, &approverName, &approvedAt,
-		&vehicleID, &vehiclePlate, &driverID, &driverName,
+		&vehicleID, &vehiclePlate, &driverID, &driverName, &driverMobile,
 		&fleetID, &fleetName, &assignedAt,
 		&kmExpected, &kmStart, &kmReason,
 		&kmEnd, &completedAt,
@@ -66,7 +68,7 @@ func scanBooking(row pgx.Row, requesterRole *string) (booking.Booking, error) {
 	if vehicleID != nil { // the ck_resources_* constraints guarantee the rest is set too
 		b.Assignment = &booking.Assignment{
 			VehicleID: *vehicleID, VehiclePlate: strOrEmpty(vehiclePlate),
-			DriverID: strOrEmpty(driverID), DriverName: strOrEmpty(driverName),
+			DriverID: strOrEmpty(driverID), DriverName: strOrEmpty(driverName), DriverMobile: strOrEmpty(driverMobile),
 			FleetAdminID: strOrEmpty(fleetID), FleetAdminName: strOrEmpty(fleetName),
 		}
 		if assignedAt != nil {

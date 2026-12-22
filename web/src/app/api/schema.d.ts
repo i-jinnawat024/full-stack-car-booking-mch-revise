@@ -819,6 +819,8 @@ export interface components {
             /** Format: uuid */
             driver_id: string;
             driver_name: string;
+            /** @description เบอร์ปัจจุบันในโปรไฟล์คนขับ (ไม่ใช่ snapshot) ไว้ติดต่อในวันเดินทาง */
+            driver_mobile: components["schemas"]["Mobile"];
             /** Format: uuid */
             fleet_admin_id?: string;
             fleet_admin_name: string;

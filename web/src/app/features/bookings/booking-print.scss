@@ -1,0 +1,114 @@
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 210mm;
+  margin: 1rem auto;
+  padding: 0 1rem;
+}
+
+.error {
+  max-width: 210mm;
+  margin: 1rem auto;
+}
+
+.sheet {
+  max-width: 210mm;
+  margin: 0 auto 2rem;
+  padding: 15mm;
+  color: #000;
+  background: #fff;
+  border: 1px solid var(--border);
+  font-size: 11pt;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 3mm;
+  border-bottom: 2px solid #000;
+
+  h1 {
+    margin: 0;
+    font-size: 18pt;
+  }
+
+  p {
+    margin: 0;
+    text-align: right;
+  }
+}
+
+.warning {
+  margin: 4mm 0 0;
+  padding: 2mm 3mm;
+  border: 2px solid #000;
+  font-weight: 700;
+}
+
+h2 {
+  margin: 5mm 0 2mm;
+  font-size: 12pt;
+  break-after: avoid;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 38mm 1fr;
+  gap: 1mm 4mm;
+  margin: 0;
+}
+
+dt {
+  color: #444;
+}
+
+dd {
+  margin: 0;
+}
+
+.passengers {
+  margin: 0;
+  padding-left: 2em;
+
+  &.many {
+    columns: 2;
+  }
+}
+
+.blank {
+  display: inline-block;
+  width: 35mm;
+  border-bottom: 1px dotted #000;
+}
+
+.signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10mm 8mm;
+  margin-top: 12mm;
+  break-inside: avoid; // all four signatures on the same page
+}
+
+.signature {
+  display: grid;
+  justify-items: center;
+  gap: 1mm;
+}
+
+@media print {
+  .controls {
+    display: none;
+  }
+
+  .sheet {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}

@@ -1,0 +1,95 @@
+<div class="controls">
+  <a [routerLink]="['/bookings', id()]">← กลับไปใบจอง</a>
+  @if (booking()) {
+    <button type="button" (click)="print()">พิมพ์</button>
+  }
+</div>
+
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+
+@if (booking(); as b) {
+  <article class="sheet">
+    <header>
+      <h1>ใบขอใช้รถ</h1>
+      <p>เลขที่ <strong>{{ b.booking_no }}</strong><br />วันที่ยื่น {{ b.created_at | bangkokTime }}</p>
+    </header>
+
+    @if (!authorised()) {
+      <p class="warning">สถานะ: {{ statusLabel[b.status] }} — ใช้เป็นหลักฐานการใช้รถไม่ได้</p>
+    }
+
+    <section>
+      <h2>ผู้ขอใช้รถ</h2>
+      <dl>
+        <dt>ชื่อ</dt>
+        <dd>{{ b.requester.name }}</dd>
+        <dt>หน่วยงาน</dt>
+        <dd>{{ b.requester.organization_name }}@if (org(); as o) { ({{ o.short_name }})}</dd>
+        <dt>โทรศัพท์</dt>
+        <dd>{{ b.requester.mobile }}</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h2>การเดินทาง</h2>
+      <dl>
+        <dt>เพื่อปฏิบัติภารกิจ</dt>
+        <dd>{{ b.purpose }}</dd>
+        <dt>จาก</dt>
+        <dd>{{ b.origin }}</dd>
+        <dt>ถึง</dt>
+        <dd>{{ b.destination }}</dd>
+        <dt>ตั้งแต่</dt>
+        <dd>{{ b.start_at | bangkokTime }} น.</dd>
+        <dt>จนถึง</dt>
+        <dd>{{ b.end_at | bangkokTime }} น.</dd>
+        <dt>ค่าตอบแทนล่วงเวลา</dt>
+        <dd>{{ b.overtime_compensation.requested ? 'เบิก: ' + (b.overtime_compensation.detail ?? '') : 'ไม่เบิก' }}</dd>
+        <dt>ผู้โดยสาร {{ b.passenger_count }} คน</dt>
+        <dd>
+          <ol class="passengers" [class.many]="b.passenger_count > 6">
+            @for (p of b.passengers; track $index) {
+              <li>{{ p }}</li>
+            }
+          </ol>
+        </dd>
+      </dl>
+    </section>
+
+    @if (b.assignment; as a) {
+      <section>
+        <h2>รถและเลขไมล์</h2>
+        <dl>
+          <dt>ทะเบียนรถ</dt>
+          <dd>{{ a.vehicle_plate }}</dd>
+          <dt>พนักงานขับรถ</dt>
+          <dd>{{ a.driver_name }} โทร {{ a.driver_mobile }}</dd>
+          <dt>เลขไมล์</dt>
+          @if (b.completion; as c) {
+            <dd>
+              เริ่ม {{ c.km_start }} · สิ้นสุด {{ c.km_end }} · รวม {{ c.total_km }} กม.
+              @if (c.km_start_override_reason) {
+                <br />เหตุผลที่แก้เลขเริ่ม: {{ c.km_start_override_reason }}
+              }
+            </dd>
+          } @else {
+            <dd class="blanks">เริ่ม <span class="blank"></span> สิ้นสุด <span class="blank"></span> กม.</dd>
+          }
+        </dl>
+      </section>
+    }
+
+    <section class="signatures">
+      @for (s of signatures(); track s.role) {
+        <div class="signature">
+          <span>ลงชื่อ <span class="blank"></span></span>
+          <span>({{ s.name || '........................................' }})</span>
+          <span>{{ s.role }}</span>
+          <span>วันที่ ......./......./.......</span>
+        </div>
+      }
+    </section>
+  </article>
+}
