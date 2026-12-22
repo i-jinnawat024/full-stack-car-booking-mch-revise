@@ -10,10 +10,10 @@
 | [0006](0006-session-cookie-auth-in-postgres.md) | session cookie (เก็บใน Postgres) แทน JWT | Proposed |
 | [0007](0007-in-house-sql-migration-runner.md) | ตัวรัน migration ที่เขียนเอง (SQL ล้วน, forward-only) | Proposed |
 | [0008](0008-frontend-api-types-from-openapi.md) | Frontend ใช้ type จาก OpenAPI (openapi-typescript) + เรียก API ด้วย `HttpClient` | Proposed |
+| [0009](0009-terraform-for-iac.md) | ใช้ Terraform เป็นเครื่องมือ IaC | Accepted |
 
 ## ประเด็นที่ยังเปิดอยู่ (ต้องเขียน ADR เมื่อถึงเวลา)
 
-- Terraform vs CDK
 - UI kit ของ frontend (Angular Material / PrimeNG / Tailwind) และ i18n ไทย/อังกฤษ — ตอนนี้ใช้ SCSS ธรรมดา ภาษาไทยอย่างเดียว
 - RBAC: กฎสิทธิ์ของแต่ละ role อยู่ใน `booking/policy.go` แล้ว (ยังไม่มี ADR แยก)
 - วิธีทำ PDF ภาษาไทย — **เลื่อนออกไป**: ตัดสินใจแล้วให้ใบพิมพ์ใช้ print CSS จาก Angular ก่อน (business-rules ข้อ 13) จะกลับมา spike font Kanit ใน Go ก็ต่อเมื่อจำเป็นต้องมีไฟล์ PDF จาก server
@@ -28,4 +28,4 @@
 3. ~~Spike PDF ภาษาไทย~~ เลื่อน (ใช้ print CSS ก่อน)
 4. ตั้ง AWS Budgets + บัญชี sandbox ก่อนสร้าง infra
 
-> หมายเหตุ: ทุกฉบับเป็น **Proposed** จนกว่าเจ้าของโปรเจคอ่านแล้วยืนยัน ค่อยเปลี่ยนเป็น Accepted (เมื่อ Accepted แล้วห้ามแก้เนื้อหา ให้เขียนฉบับใหม่ supersede)
+> หมายเหตุ: แต่ละฉบับเป็น **Proposed** จนกว่าเจ้าของโปรเจคอ่านแล้วยืนยัน ค่อยเปลี่ยนเป็น Accepted (เมื่อ Accepted แล้วห้ามแก้เนื้อหา ให้เขียนฉบับใหม่ supersede)

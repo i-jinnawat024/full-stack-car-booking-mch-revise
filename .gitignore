@@ -19,3 +19,13 @@ api/bin/
 node_modules/
 dist/
 .angular/
+
+# Terraform: state and variable files can hold secrets and account details
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+backend.hcl
+tfplan
+*.tfplan
+crash.log

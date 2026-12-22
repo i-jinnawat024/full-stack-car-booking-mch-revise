@@ -1,0 +1,9 @@
+# cp backend.tf.example backend.tf   AFTER the first apply, then follow README step 4.
+terraform {
+  backend "s3" {
+    key          = "bootstrap/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true
+    # bucket and region come from backend.hcl
+  }
+}

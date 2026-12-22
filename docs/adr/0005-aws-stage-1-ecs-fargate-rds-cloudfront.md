@@ -59,12 +59,12 @@
 
 เลือก **A** เพราะตอบ driver #1 และ #4 ได้ชัดที่สุด โดยคุมต้นทุนด้วยรายละเอียดเหล่านี้:
 
-1. **Network:** VPC 2 AZ; **Fargate task อยู่ public subnet** (public IP) โดย security group เปิดรับ inbound เฉพาะจาก ALB; **RDS อยู่ private subnet** ไม่เปิด public — **ไม่ใช้ NAT Gateway** ใน stage 1 (ยอมแลกเรื่อง task มี public IP โดย inbound ถูกปิด)
+1. **Network:** VPC 2 AZ; **ALB เป็นแบบ internal อยู่ private subnet** ให้ CloudFront เข้าถึงผ่าน VPC origin (แก้ 2026-12-22, เหตุผลใน [`../aws-stage-1-cost.md`](../aws-stage-1-cost.md)); **Fargate task อยู่ public subnet** (public IP) โดย security group เปิดรับ inbound เฉพาะจาก ALB; **RDS อยู่ private subnet** ไม่เปิด public — **ไม่ใช้ NAT Gateway** ใน stage 1 (ยอมแลกเรื่อง task มี public IP โดย inbound ถูกปิด)
 2. **RDS:** instance ขนาดเล็ก, single-AZ, เปิด automated backup + PITR
 3. **Secrets:** Secrets Manager สำหรับ DB credential; ไม่ฝังใน image/env ใน repo
 4. **Migration:** รันเป็น **one-off ECS task** ก่อน deploy ไม่ใช่ตอน app start (กันหลาย task ชนกัน)
 5. **CI/CD:** GitHub Actions + **OIDC** assume role (ไม่เก็บ AWS access key ใน secret)
-6. **IaC:** ทุกอย่างผ่าน IaC; เครื่องมือ (Terraform vs CDK) ตัดสินใน ADR แยก
+6. **IaC:** ทุกอย่างผ่าน IaC; ใช้ Terraform (ADR-0009)
 7. **Region:** ใกล้ผู้ใช้ในไทย (เช่น `ap-southeast-1`; ตรวจว่า region ใกล้กว่าที่รองรับบริการและราคาที่ต้องการหรือไม่ก่อนเลือกจริง)
 8. **Guardrails:** ตั้ง **AWS Budgets alert** ก่อนสร้าง resource ใดๆ; ใช้บัญชี sandbox แยก; destroy เมื่อเลิกเล่น
 
@@ -84,6 +84,6 @@
 
 ## หมายเหตุ / Assumptions
 
-- **ยังไม่ได้ตรวจราคาจริง** — ต้องใช้ AWS Pricing Calculator และตั้งงบก่อนสร้าง
+- ตรวจราคาแล้วเมื่อ 2026-12-22 → [`../aws-stage-1-cost.md`](../aws-stage-1-cost.md) (≈ 52 USD/เดือน ถ้าเปิดตลอด); ยังต้องตั้งงบก่อนสร้าง
 - สมมุติว่ายอมรับ downtime สั้นๆ ระหว่างอัปเดต/ล่มของ AZ เดียวใน stage 1
-- ประเด็นเปิดที่ต้องเขียน ADR เพิ่ม: Terraform vs CDK, รูปแบบ auth/session, วิธีทำ PDF ภาษาไทย, การเก็บไฟล์อัปโหลด (S3 presigned URL)
+- ประเด็นเปิดที่ต้องเขียน ADR เพิ่ม: ~~Terraform vs CDK~~ (ADR-0009), รูปแบบ auth/session, วิธีทำ PDF ภาษาไทย, การเก็บไฟล์อัปโหลด (S3 presigned URL)
