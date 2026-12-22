@@ -19,6 +19,12 @@ terraform validate
 terraform test
 ```
 
+เปลี่ยนเวอร์ชัน provider เมื่อไร ต้องล็อก hash ให้ครบทุกแพลตฟอร์ม ไม่อย่างนั้น CI (linux_amd64) จะไม่ผ่าน:
+
+```bash
+terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_arm64
+```
+
 ## สร้าง bootstrap ครั้งแรก
 
 ต้องมี Terraform 1.17 และ login เข้าบัญชี sandbox แล้ว ตรวจก่อนเสมอด้วย `aws sts get-caller-identity` (ถ้าเลขบัญชีไม่ตรงกับ `account_id` Terraform จะหยุดเอง)
