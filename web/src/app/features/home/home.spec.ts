@@ -162,36 +162,66 @@ describe('Home', () => {
     http.expectOne('/api/v1/bookings/real').flush(nextTrip('real'));
     await settle();
     expect([...el.querySelectorAll('.later a')].map((a) => a.getAttribute('href'))).toEqual(['/bookings/waiting']);
+    // They still wait for an answer, so they must not disappear either.
+    expect(queueLinks()).toEqual([
+      ['ดูใบจอง', '/bookings/late'],
+      ['ดูใบจอง', '/bookings/late2'],
+    ]);
   });
 
-  it('reads every page, so work beyond the first one is not hidden', async () => {
+  it('reads every page, and keeps a row once when it moved between pages', async () => {
     await start('approver');
+    const pending = (id: string) => row(id, { status: 'pending_approval', allowed_actions: ['approve'] });
     const open = http.match((r) => r.url === '/api/v1/bookings');
-    const [pending, returned] = ['pending_approval', 'fleet_rejected'].map((s) => open.find((r) => r.request.params.get('status') === s)!);
+    const [first, returned] = ['pending_approval', 'fleet_rejected'].map((s) => open.find((r) => r.request.params.get('status') === s)!);
     returned.flush(page([]));
-    expect(pending.request.params.get('page')).toBe('1');
-    pending.flush(page([row('1', { status: 'pending_approval', allowed_actions: ['approve'] })], 2));
+    expect([first.request.params.get('page'), first.request.params.get('page_size')]).toEqual(['1', '100']);
+    first.flush(page([pending('1'), pending('2')], 101));
     await settle();
     const second = http.expectOne((r) => r.url === '/api/v1/bookings');
-    expect(second.request.params.get('page')).toBe('2');
-    expect(second.request.params.get('status')).toBe('pending_approval');
-    second.flush(page([row('2', { status: 'pending_approval', allowed_actions: ['approve'] })], 2));
+    expect([second.request.params.get('page'), second.request.params.get('status')]).toEqual(['2', 'pending_approval']);
+    second.flush(page([pending('2'), pending('3')], 101)); // fewer rows than the total: it must still stop here
     await settle();
-    expect(queueLinks().map(([, href]) => href)).toEqual(['/bookings/1', '/bookings/2']);
+    expect(queueLinks().map(([, href]) => href)).toEqual(['/bookings/1', '/bookings/2', '/bookings/3']);
+  });
+
+  it('approver: one list that fails does not hide the other', async () => {
+    await start('approver');
+    for (const r of http.match((r) => r.url === '/api/v1/bookings')) {
+      if (r.request.params.get('status') === 'fleet_rejected') r.flush(problem(500, 'INTERNAL'), { status: 500, statusText: 'x' });
+      else r.flush(page([row('1', { status: 'pending_approval', allowed_actions: ['approve'] })]));
+    }
+    await settle();
+    expect(queueLinks()).toEqual([['ตรวจและอนุมัติ', '/bookings/1']]);
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('ไม่ครบ');
+  });
+
+  it('user: the next trip shows even if the returned bookings did not load', async () => {
+    await start('user');
+    for (const r of http.match((r) => r.url === '/api/v1/bookings')) {
+      if (r.request.params.get('status') === 'fleet_rejected') r.flush(problem(500, 'INTERNAL'), { status: 500, statusText: 'x' });
+      else r.flush(page([row('1')]));
+    }
+    await settle();
+    http.expectOne('/api/v1/bookings/1').flush(nextTrip('1'));
+    await settle();
+    expect(el.querySelector('.plate')!.textContent).toBe('กข 1234');
+    expect(el.querySelector('[role=alert]')).not.toBeNull();
   });
 
   it('user: a returned booking is waiting for them, and is not shown as a coming trip', async () => {
     await start('user');
-    reply({ fleet_rejected: [row('1', { status: 'fleet_rejected', allowed_actions: ['edit', 'resubmit', 'cancel'] })] });
+    const params = reply({ fleet_rejected: [row('1', { status: 'fleet_rejected', allowed_actions: ['edit', 'resubmit', 'cancel'] })] });
     await settle();
+    const daysBack = (Date.now() - Date.parse(params['fleet_rejected'].get('start_from')!)) / (24 * HOUR);
+    expect(Math.floor(daysBack)).toBe(14); // older ones cannot be cancelled, so they must drop off
     expect(queueLinks()).toEqual([['แก้ไขและยื่นใหม่', '/bookings/1']]);
     expect(el.textContent).toContain('ยังไม่มีเที่ยวเดินทาง');
   });
 
   it('shows the failure instead of claiming there is nothing to do', async () => {
     await start('user');
-    const [first] = http.match((r) => r.url === '/api/v1/bookings');
-    first.flush(problem(500, 'INTERNAL'), { status: 500, statusText: 'x' });
+    for (const r of http.match((r) => r.url === '/api/v1/bookings')) r.flush(problem(500, 'INTERNAL'), { status: 500, statusText: 'x' });
     await settle();
     expect(el.querySelector('[role=alert]')).not.toBeNull();
     expect(el.textContent).not.toContain('ยังไม่มีเที่ยวเดินทาง');
