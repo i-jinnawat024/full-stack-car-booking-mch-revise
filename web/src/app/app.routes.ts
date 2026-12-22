@@ -15,6 +15,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/change-password/change-password').then((m) => m.ChangePassword),
   },
   {
+    path: 'bookings/:id/print', // outside the shell: nothing but the form goes on paper
+    canActivate: [authGuard],
+    title: 'พิมพ์ใบขอใช้รถ',
+    loadComponent: () => import('./features/bookings/booking-print').then((m) => m.BookingPrint),
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./features/shell/shell').then((m) => m.Shell),

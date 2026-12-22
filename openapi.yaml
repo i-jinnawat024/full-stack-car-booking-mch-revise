@@ -1227,12 +1227,15 @@ components:
         approved_at: {type: string, format: date-time}
     Assignment:
       type: object
-      required: [vehicle_id, vehicle_plate, driver_id, driver_name, fleet_admin_name, assigned_at]
+      required: [vehicle_id, vehicle_plate, driver_id, driver_name, driver_mobile, fleet_admin_name, assigned_at]
       properties:
         vehicle_id: {type: string, format: uuid}
         vehicle_plate: {type: string}
         driver_id: {type: string, format: uuid}
         driver_name: {type: string}
+        driver_mobile:
+          allOf: [{$ref: '#/components/schemas/Mobile'}]
+          description: เบอร์ปัจจุบันในโปรไฟล์คนขับ (ไม่ใช่ snapshot) ไว้ติดต่อในวันเดินทาง
         fleet_admin_id: {type: string, format: uuid}
         fleet_admin_name: {type: string}
         assigned_at: {type: string, format: date-time}

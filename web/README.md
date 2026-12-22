@@ -25,7 +25,7 @@ src/app/
               time (datetime-local ↔ UTC), calendar (ตารางเดือน/ช่วงวัน/ใบจองที่ตกในวัน — ฟังก์ชันล้วน)
   shared/     form-error (กล่องแสดง error + รายการ field)
   features/   login · change-password · shell (เมนูตาม role) · dashboard (admin) · calendar (ทุก role)
-              bookings/ รายการ (+filters) · booking-form (สร้าง/แก้ไข) · booking-detail (รายละเอียด+ประวัติ) · booking-actions (ปุ่มคำสั่ง) · bookings-api
+              bookings/ รายการ (+filters) · booking-form (สร้าง/แก้ไข) · booking-detail (รายละเอียด+ประวัติ) · booking-print (ใบพิมพ์ A4) · booking-actions (ปุ่มคำสั่ง) · bookings-api
               admin/    vehicles · users (+รีเซ็ตรหัสผ่าน) · organizations · settings (จองล่วงหน้าขั้นต่ำ) · admin-api — เฉพาะ admin
 ```
 
@@ -43,7 +43,8 @@ src/app/
 - **ตัวกรองรายการใบจอง:** ค้นหา (`q`), หน่วยงานของผู้จอง (เฉพาะ admin/approver — role อื่นเห็นแต่ของหน่วยงานตัวเองอยู่แล้ว), ช่วงวันเดินทาง, เรียง, สถานะ — สถานะ/เรียง/หน่วยงานมีผลทันที ข้อความและวันที่มีผลเมื่อกดค้นหา; ตัวกรองทุกตัวกลับไปหน้า 1; วันที่เป็นวันไทยแบบรวมวันสุดท้าย แปลงเป็นช่วง `[วันเริ่ม 00:00, วันจบ+1 00:00)` ที่ `filters.ts`; ค่าอยู่ใน query string ของ URL (`?q=&status=&org=&from=&to=&sort=&page=`) โหลดซ้ำหรือส่งลิงก์ได้ ค่าที่ผิดรูปแบบถูกทิ้งไม่ส่งต่อให้ API; วันจบก่อนวันเริ่มแจ้งเตือนและไม่ยิง request
 - **หน้า admin ส่งเฉพาะ field ที่เปลี่ยน** (PATCH ต้องมีอย่างน้อย 1 field; ไม่มีการเปลี่ยนก็ไม่ยิง) ล้างอีเมลส่ง `null` ไม่ใช่สตริงว่าง; `DUPLICATE`/`IN_USE`/`SELF_LOCKOUT` มีข้อความไทยเฉพาะ
 - **Guard ต้อง `inject()` ก่อน `await` ตัวแรก** ไม่เช่นนั้นได้ NG0203 (มีเทสต์กันไว้)
+- **ใบพิมพ์** (`/bookings/:id/print`): พิมพ์ด้วย print CSS อยู่นอก shell จึงไม่มีเมนูติดไป; ใครเห็นใบก็พิมพ์ได้ (server ตัดสินจาก `GET /bookings/{id}`); ชื่อ/หน่วยงานมาจาก snapshot ของใบ ชื่อย่อมาจาก `GET /organizations` (โหลดไม่ได้ก็พิมพ์ได้); สถานะอื่นนอกจาก `assigned`/`completed` มีคำเตือนบนใบ; เบอร์คนขับเป็นเบอร์ปัจจุบันจากโปรไฟล์ (`assignment.driver_mobile`) ไม่ใช่ snapshot; ไม่มีเบอร์ของผู้อนุมัติ/ผู้จัดรถ
 
 ## ยังไม่มี
 
-ใบพิมพ์ print CSS, มุมมองปฏิทินแบบสัปดาห์/วัน และกรองตามรถ, ปุ่มเปิดวันในปฏิทินเมื่อมีใบจองเกินช่อง, i18n, UI kit, CI (รวมตรวจว่า `schema.d.ts` ไม่ค้างเวอร์ชัน), e2e test
+มุมมองปฏิทินแบบสัปดาห์/วัน และกรองตามรถ, ปุ่มเปิดวันในปฏิทินเมื่อมีใบจองเกินช่อง, i18n, UI kit, CI (รวมตรวจว่า `schema.d.ts` ไม่ค้างเวอร์ชัน), e2e test

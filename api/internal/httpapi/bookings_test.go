@@ -526,7 +526,7 @@ func TestGetBookingDetail(t *testing.T) {
 	b := sampleBooking()
 	b.Status = booking.StatusAssigned
 	b.ApproverID, b.ApproverName, b.ApprovedAt = "ap1", "หัวหน้า", t0.Add(-time.Hour)
-	b.Assignment = &booking.Assignment{VehicleID: "v1", VehiclePlate: "1กก 1234", DriverID: "d1", DriverName: "คนขับ", FleetAdminID: "adm", FleetAdminName: "แอดมิน", AssignedAt: t0.Add(-30 * time.Minute)}
+	b.Assignment = &booking.Assignment{VehicleID: "v1", VehiclePlate: "1กก 1234", DriverID: "d1", DriverName: "คนขับ", DriverMobile: "0811111111", FleetAdminID: "adm", FleetAdminName: "แอดมิน", AssignedAt: t0.Add(-30 * time.Minute)}
 	odo := booking.Odometer(1234_50)
 	a.qs.detail = booking.Detail{
 		View:             booking.View{Booking: b, AllowedActions: []booking.Action{booking.ActionComplete, booking.ActionAssign}},
@@ -554,7 +554,7 @@ func TestGetBookingDetail(t *testing.T) {
 	ap := m["approval"].(map[string]any)
 	asg := m["assignment"].(map[string]any)
 	if ap["approver_name"] != "หัวหน้า" || ap["approver_id"] != "ap1" || ap["approved_at"] != "2026-12-20T01:00:00Z" ||
-		asg["vehicle_plate"] != "1กก 1234" || asg["driver_name"] != "คนขับ" || asg["fleet_admin_name"] != "แอดมิน" || m["completion"] != nil {
+		asg["vehicle_plate"] != "1กก 1234" || asg["driver_name"] != "คนขับ" || asg["driver_mobile"] != "0811111111" || asg["fleet_admin_name"] != "แอดมิน" || m["completion"] != nil {
 		t.Errorf("approval/assignment: %v %v", ap, asg)
 	}
 	ev := m["events"].([]any)
