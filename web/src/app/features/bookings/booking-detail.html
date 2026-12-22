@@ -1,4 +1,4 @@
-<p><a routerLink="/bookings">← ใบจองทั้งหมด</a></p>
+<p class="back"><a routerLink="/bookings">ใบจองทั้งหมด</a></p>
 
 @if (error(); as message) {
   <p class="error" role="alert">{{ message }}</p>
@@ -11,6 +11,16 @@
     <a class="print" [routerLink]="['/bookings', b.id, 'print']">พิมพ์ใบขอใช้รถ</a>
   </header>
 
+  <app-trip-sign [booking]="b" />
+
+  @if (step(); as current) {
+    <ol class="steps" aria-label="ความคืบหน้า">
+      @for (s of steps; track s; let i = $index) {
+        <li [class.done]="i < current" [attr.aria-current]="i === current ? 'step' : null">{{ s }}</li>
+      }
+    </ol>
+  }
+
   @if (b.last_note) {
     <p class="note"><strong>หมายเหตุล่าสุด:</strong> {{ b.last_note }}</p>
   }
@@ -19,13 +29,9 @@
 
   <dl>
     <dt>ผู้จอง</dt>
-    <dd>{{ b.requester.name }} ({{ b.requester.organization_name }}) โทร {{ b.requester.mobile }}</dd>
+    <dd>{{ b.requester.name }} ({{ b.requester.organization_name }}) <a [href]="'tel:' + b.requester.mobile">โทร {{ b.requester.mobile }}</a></dd>
     <dt>วัตถุประสงค์</dt>
     <dd>{{ b.purpose }}</dd>
-    <dt>เส้นทาง</dt>
-    <dd>{{ b.origin }} → {{ b.destination }}</dd>
-    <dt>ช่วงเวลา</dt>
-    <dd>{{ b.start_at | bangkokTime }} – {{ b.end_at | bangkokTime }}</dd>
     <dt>ผู้โดยสาร ({{ b.passenger_count }})</dt>
     <dd>{{ b.passengers.join(', ') }}</dd>
     <dt>ค่าตอบแทนล่วงเวลา</dt>
@@ -36,7 +42,7 @@
     }
     @if (b.assignment; as a) {
       <dt>รถ / คนขับ</dt>
-      <dd>{{ a.vehicle_plate }} / {{ a.driver_name }} โทร {{ a.driver_mobile }} (จัดโดย {{ a.fleet_admin_name }})</dd>
+      <dd><span class="plate">{{ a.vehicle_plate }}</span> / {{ a.driver_name }} <a [href]="'tel:' + a.driver_mobile">โทร {{ a.driver_mobile }}</a> (จัดโดย {{ a.fleet_admin_name }})</dd>
     }
     @if (b.completion; as c) {
       <dt>เลขไมล์</dt>

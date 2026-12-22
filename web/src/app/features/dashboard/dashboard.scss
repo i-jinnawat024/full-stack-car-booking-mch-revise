@@ -1,24 +1,22 @@
-h1 {
-  margin: 0 0 0.5rem;
-  font-size: 1.5rem;
-}
-
-.date {
-  margin: 0 0 1rem;
-  color: var(--muted);
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
 }
 
 dl {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
-  margin: 0;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 0 2.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 
   div {
-    padding: 1rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    padding: 0.875rem 1.25rem;
+  }
+
+  div + div {
+    border-left: 1px solid var(--border);
   }
 
   dt {
@@ -26,8 +24,37 @@ dl {
   }
 
   dd {
-    margin: 0.25rem 0 0;
-    font-size: 2rem;
-    font-weight: 700;
+    margin: 0;
+    font-family: var(--display);
+    font-size: 1.75rem;
+    font-weight: 600;
+  }
+
+  small {
+    font-family: var(--body);
+    font-size: 1rem;
+    font-weight: 400;
+  }
+}
+
+@media (max-width: 800px) {
+  dl {
+    grid-template-columns: 1fr;
+
+    div {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-block: 0.5rem;
+    }
+
+    div + div {
+      border-top: 1px solid var(--border);
+      border-left: 0;
+    }
+
+    dd {
+      font-size: 1.375rem;
+    }
   }
 }

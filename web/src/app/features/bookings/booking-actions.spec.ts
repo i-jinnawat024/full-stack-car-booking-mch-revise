@@ -73,7 +73,7 @@ describe('BookingActions', () => {
 
   it('words "reject" and "assign" by the status they act on', async () => {
     await start(booking({ status: 'approved', allowed_actions: ['reject', 'assign', 'fleet_reject'] }));
-    expect(labels()).toEqual(['ถอนการอนุมัติ', 'จัดรถ', 'ส่งกลับให้แก้ไข']);
+    expect(labels()).toEqual(['จัดรถ', 'ถอนการอนุมัติ', 'ส่งกลับให้แก้ไข']); // the way forward comes first
   });
 
   it('approve needs no note and sends only the version', async () => {

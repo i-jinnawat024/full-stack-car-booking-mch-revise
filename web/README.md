@@ -24,7 +24,7 @@ src/app/
   core/       session (ผู้ใช้ + CSRF token), api.interceptor, guards, api-error, format (เวลา Asia/Bangkok, label),
               time (datetime-local ↔ UTC), calendar (ตารางเดือน/ช่วงวัน/ใบจองที่ตกในวัน — ฟังก์ชันล้วน)
   shared/     form-error (กล่องแสดง error + รายการ field)
-  features/   login · change-password · shell (เมนูตาม role) · dashboard (admin) · calendar (ทุก role)
+  features/   login · change-password · shell (เมนูซ้ายตาม role, บนมือถือเป็นแถบล่าง) · home (หน้าหลักของทุก role: งานที่รอคุณ + เที่ยวถัดไป) · dashboard (ส่วนของ admin ในหน้าหลัก: ตัวเลขวันนี้ + ปฏิทิน) · calendar (ทุก role)
               bookings/ รายการ (+filters) · booking-form (สร้าง/แก้ไข) · booking-detail (รายละเอียด+ประวัติ) · booking-print (ใบพิมพ์ A4) · booking-actions (ปุ่มคำสั่ง) · bookings-api
               admin/    vehicles · users (+รีเซ็ตรหัสผ่าน) · organizations · settings (จองล่วงหน้าขั้นต่ำ) · admin-api — เฉพาะ admin
 ```

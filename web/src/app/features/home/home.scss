@@ -1,0 +1,120 @@
+section {
+  margin-bottom: 2.25rem;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Yellow, as everywhere: something is waiting, and here it is waiting for you.
+.queue {
+  padding: 1.25rem 1.5rem 0.5rem;
+  background: var(--lane-soft);
+  border-left: 8px solid var(--lane);
+  border-radius: var(--radius);
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.875rem 0;
+    border-top: 1px solid #ecd795;
+  }
+
+  li > div {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .muted {
+    color: #5b5437;
+  }
+
+  .btn {
+    flex: none;
+  }
+}
+
+.count {
+  display: inline-block;
+  min-width: 1.75rem;
+  padding: 0 0.5rem;
+  text-align: center;
+  background: var(--lane);
+  border-radius: 999px;
+}
+
+.clear p {
+  margin: 0;
+}
+
+.next {
+  display: block;
+  border-radius: 16px;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.5rem;
+  margin: 1.25rem 0 0;
+
+  dt {
+    font-size: 0.9375rem;
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.blank {
+  margin: 0;
+  padding: 1.5rem;
+  color: var(--muted);
+  border: 2px dashed var(--control);
+  border-radius: var(--radius);
+}
+
+.later li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 11rem;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+
+  .badge {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 800px) {
+  .queue {
+    padding-inline: 1rem;
+
+    li {
+      flex-direction: column;
+      align-items: stretch;
+      text-align: left;
+    }
+
+    .btn {
+      text-align: center;
+    }
+  }
+
+  .later li {
+    grid-template-columns: 1fr;
+  }
+}

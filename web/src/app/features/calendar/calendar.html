@@ -1,5 +1,9 @@
 <header class="page-head">
-  <h1>ปฏิทินการใช้รถ</h1>
+  @if (embedded()) {
+    <h2>ปฏิทินการใช้รถ</h2>
+  } @else {
+    <h1>ปฏิทินการใช้รถ</h1>
+  }
   <div class="nav">
     <button type="button" class="btn-outline" (click)="move(-1)" aria-label="เดือนก่อนหน้า">‹</button>
     <strong class="title">{{ title() }}</strong>
@@ -18,8 +22,9 @@
   }
   @for (week of weeks(); track week[0].day) {
     @for (cell of week; track cell.day) {
-      <div class="cell" role="gridcell" [class.out]="!cell.inMonth" [class.today]="cell.today" [attr.data-day]="cell.day">
+      <div class="cell" role="gridcell" [class.out]="!cell.inMonth" [class.today]="cell.today" [class.free]="cell.events.length === 0" [attr.data-day]="cell.day">
         <span class="num">{{ +cell.day.slice(8) }}</span>
+        <span class="day-name">{{ dayName(cell.day) }}</span>
         @for (c of cell.events; track c.key) {
           @if (link(c); as to) {
             <a class="chip" [attr.data-status]="c.status" [routerLink]="to"><b>{{ c.time }}</b> {{ c.text }}</a>
@@ -32,8 +37,12 @@
   }
 </div>
 
+@if (!loading() && !error() && events().length === 0) {
+  <p class="muted">เดือนนี้ยังไม่มีรถถูกจอง</p>
+}
+
 <p class="legend muted">
   <span class="dot" data-status="assigned"></span> จัดรถแล้ว
   <span class="dot" data-status="approved"></span> อนุมัติแล้ว รอจัดรถ
-  · แสดงเฉพาะใบที่อนุมัติแล้ว รายละเอียดเห็นได้เฉพาะผู้อนุมัติและผู้จัดรถ
+  <br />แสดงเฉพาะใบที่อนุมัติแล้ว รายละเอียดเห็นได้เฉพาะผู้อนุมัติและผู้จัดรถ
 </p>

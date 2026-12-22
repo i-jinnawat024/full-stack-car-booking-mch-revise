@@ -1,19 +1,56 @@
-<header>
-  <a class="brand" routerLink="/">ระบบจองรถ</a>
-  <nav aria-label="เมนูหลัก">
-    @for (item of nav(); track item.path) {
-      <a [routerLink]="item.path" routerLinkActive="active">{{ item.label }}</a>
-    }
-  </nav>
-  <div class="who">
-    @if (user(); as u) {
-      <span>{{ u.first_name }} {{ u.last_name }} <small>({{ roleLabel() }} · {{ u.organization.short_name }})</small></span>
-    }
-    <a routerLink="/change-password" class="link">เปลี่ยนรหัสผ่าน</a>
-    <button type="button" class="link" (click)="logout()">ออกจากระบบ</button>
-  </div>
-</header>
+<div class="shell" (keydown.escape)="menuOpen.set(false)">
+  <aside id="menu" [class.open]="menuOpen()" (click)="menuOpen.set(false)">
+    <a class="brand" routerLink="/">ระบบจองรถยนต์ออนไลน์</a>
+    <nav aria-label="เมนูหลัก">
+      @for (item of nav(); track item.path) {
+        <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>{{ item.label }}
+        </a>
+      }
+      @if (isAdmin()) {
+        <h2>ตั้งค่าระบบ</h2>
+        @for (item of adminNav; track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>{{ item.label }}
+          </a>
+        }
+      }
+    </nav>
+    <div class="account">
+      @if (user(); as u) {
+        <div class="who">
+          <span class="initial" aria-hidden="true">{{ initial() }}</span>
+          <div>
+            <strong>{{ u.first_name }} {{ u.last_name }}</strong>
+            <span class="muted">{{ roleLabel() }} ({{ u.organization.short_name }})</span>
+          </div>
+        </div>
+      }
+      <a routerLink="/change-password">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19a4 4 0 100-8 4 4 0 000 8zM11 12l8-8M16 7l3 3" /></svg>เปลี่ยนรหัสผ่าน
+      </a>
+      <button type="button" (click)="logout()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4" /></svg>ออกจากระบบ
+      </button>
+    </div>
+  </aside>
+  @if (menuOpen()) {
+    <div class="backdrop" (click)="menuOpen.set(false)"></div>
+  }
 
-<main>
-  <router-outlet />
-</main>
+  <main>
+    <router-outlet />
+  </main>
+
+  <!-- Phones only: the pages used every day stay within thumb's reach. -->
+  <div class="tabs">
+    @for (item of nav(); track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="menuOpen.set(false)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>{{ item.label }}
+      </a>
+    }
+    <button type="button" aria-controls="menu" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>เมนู
+    </button>
+  </div>
+</div>

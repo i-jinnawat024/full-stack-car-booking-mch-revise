@@ -1,20 +1,55 @@
-<main class="card">
-  <h1>ระบบจองรถ</h1>
-  <p class="sub">เข้าสู่ระบบด้วยรหัสพนักงาน</p>
+<header class="scene">
+  <div class="posts"></div>
+  <svg viewBox="0 0 800 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path class="hill-far" d="M0 610 C110 520 190 500 290 570 C390 480 500 470 600 560 C680 510 740 510 800 550 V900 H0 Z" />
+    <path class="hill-near" d="M0 690 C150 600 280 620 420 680 C560 610 690 620 800 670 V900 H0 Z" />
+    <rect class="road" y="770" width="800" height="130" />
+    <path class="lane" d="M0 846 H800" />
+    <g class="van">
+      <path class="body" d="M250 782 V672 Q250 646 276 646 H468 Q486 646 498 660 L534 704 L566 714 Q580 719 580 734 V782 Z" />
+      <path class="stripe" d="M250 734 H580 V750 H250 Z" />
+      <path class="glass" d="M272 666 H338 V708 H272 Z M350 666 H416 V708 H350 Z M428 666 H466 Q476 666 482 674 L508 708 H428 Z" />
+      <circle class="tyre" cx="318" cy="784" r="27" />
+      <circle class="tyre" cx="510" cy="784" r="27" />
+      <circle class="hub" cx="318" cy="784" r="10" />
+      <circle class="hub" cx="510" cy="784" r="10" />
+    </g>
+  </svg>
+  <h1 class="sign">ระบบจองรถยนต์<br />ออนไลน์</h1>
+</header>
 
+<main>
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <label>
-      รหัสพนักงาน
-      <input type="text" formControlName="employeeId" autocomplete="username" autofocus />
-    </label>
+    <h2>เข้าสู่ระบบ</h2>
+
+    <label for="employee-id">รหัสพนักงาน</label>
+    <input
+      id="employee-id"
+      type="text"
+      formControlName="employeeId"
+      autocomplete="username"
+      autocapitalize="none"
+      spellcheck="false"
+      autofocus
+      [class.invalid]="form.controls.employeeId.touched && form.controls.employeeId.invalid"
+    />
     @if (form.controls.employeeId.touched && form.controls.employeeId.invalid) {
       <p class="field-error">กรุณากรอกรหัสพนักงาน</p>
     }
 
-    <label>
-      รหัสผ่าน
-      <input type="password" formControlName="password" autocomplete="current-password" />
-    </label>
+    <label for="password">รหัสผ่าน</label>
+    <div class="password">
+      <input
+        id="password"
+        [type]="showPassword() ? 'text' : 'password'"
+        formControlName="password"
+        autocomplete="current-password"
+        [class.invalid]="form.controls.password.touched && form.controls.password.invalid"
+      />
+      <button type="button" class="reveal" aria-controls="password" (click)="showPassword.set(!showPassword())">
+        {{ showPassword() ? 'ซ่อน' : 'แสดง' }}<span class="sr-only">รหัสผ่าน</span>
+      </button>
+    </div>
     @if (form.controls.password.touched && form.controls.password.invalid) {
       <p class="field-error">กรุณากรอกรหัสผ่าน</p>
     }

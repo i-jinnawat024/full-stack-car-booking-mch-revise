@@ -130,6 +130,7 @@
   @if (d.items.length === 0) {
     <p class="muted">ไม่พบสมาชิก</p>
   } @else {
+    <div class="table-wrap">
     <table class="data-table">
       <thead>
         <tr><th>รหัส</th><th>ชื่อ</th><th>หน่วยงาน</th><th>สิทธิ์</th><th>เบอร์โทร</th><th>สถานะ</th><th></th></tr>
@@ -138,7 +139,7 @@
         @for (u of d.items; track u.id) {
           <tr>
             <td>{{ u.employee_id }}</td>
-            <td>{{ u.first_name }} {{ u.last_name }}@if (u.id === me()?.id) { <small>(คุณ)</small> }</td>
+            <td>{{ u.first_name }} {{ u.last_name }}@if (u.id === me()?.id) { &nbsp;<small>(คุณ)</small> }</td>
             <td>{{ u.organization.short_name }}</td>
             <td>{{ roleLabel[u.role] }}</td>
             <td>{{ u.mobile_number }}</td>
@@ -151,6 +152,7 @@
         }
       </tbody>
     </table>
+    </div>
     <nav class="pager" aria-label="เลือกหน้า">
       <button type="button" (click)="goto(-1)" [disabled]="page() <= 1">ก่อนหน้า</button>
       <span>หน้า {{ page() }} / {{ pages() }} (ทั้งหมด {{ d.total }} คน)</span>

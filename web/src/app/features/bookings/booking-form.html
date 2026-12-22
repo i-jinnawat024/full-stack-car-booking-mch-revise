@@ -8,6 +8,7 @@
   }
 
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <h2>ไปทำอะไร ที่ไหน</h2>
     <label>
       วัตถุประสงค์ (ขอใช้รถเพื่อปฏิบัติภารกิจ)
       <input type="text" formControlName="purpose" />
@@ -30,6 +31,7 @@
       <p class="field-error">กรุณากรอกต้นทางและปลายทาง</p>
     }
 
+    <h2>ไปเมื่อไร</h2>
     <div class="row">
       <label>
         เริ่ม (เวลาประเทศไทย)
@@ -47,6 +49,7 @@
       <p class="field-error">เวลาสิ้นสุดต้องหลังเวลาเริ่ม</p>
     }
 
+    <h2>ใครไปบ้าง</h2>
     <fieldset formArrayName="passengers">
       <legend>ผู้โดยสาร ({{ passengers.length }} คน)</legend>
       @for (ctrl of passengers.controls; track ctrl; let i = $index) {
@@ -61,6 +64,7 @@
       <button type="button" class="secondary" (click)="addPassenger()" [disabled]="passengers.length >= maxPassengers">+ เพิ่มผู้โดยสาร</button>
     </fieldset>
 
+    <h2>ข้อมูลเพิ่มเติม</h2>
     <label class="check">
       <input type="checkbox" formControlName="overtime" />
       เบิกค่าตอบแทนล่วงเวลา

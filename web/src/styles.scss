@@ -1,17 +1,31 @@
 // Plain CSS for now: no UI kit chosen yet (ADR-0003 leaves it open). Shared look lives here;
 // component-specific rules stay in each component's own file.
+@import '@fontsource/bai-jamjuree/600.css';
+@import '@fontsource/sarabun/400.css';
+@import '@fontsource/sarabun/700.css';
+
+// The theme is the Thai highway: guide-sign green, white, asphalt, and lane yellow.
+// Green is for trips and anything you can press. Yellow means something is waiting.
 :root {
-  --bg: #f5f6f8;
+  --accent: #04694a;
+  --accent-deep: #034e37;
+  --lane: #f6c338;
+  --lane-soft: #fff3cd;
+  --stop: #b3261e;
+  --text: #17211d;
+  --muted: #55635d;
+  --bg: #f3f6f4;
+  --tint: #e0ece6;
   --surface: #fff;
-  --text: #1c2430;
-  --muted: #637083;
-  --border: #dde1e7;
-  --accent: #1f5fbf;
-  --radius: 8px;
-  --warn-bg: #fff3cd;
-  --ok-bg: #d8f0dd;
-  --bad-bg: #f8d7da;
-  font-family: system-ui, 'Noto Sans Thai', sans-serif;
+  --border: #d5deda;
+  --control: #7f8f88;
+  --radius: 10px;
+  --wait-bg: #d9e6f7;
+  --ok-bg: #d0ebdd;
+  --bad-bg: #fae0dd;
+  --display: 'Bai Jamjuree', system-ui, sans-serif;
+  --body: Sarabun, system-ui, sans-serif;
+  font-family: var(--body);
 }
 
 * {
@@ -22,7 +36,15 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  line-height: 1.5;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 a {
@@ -32,17 +54,42 @@ a {
 label {
   display: block;
   margin-top: 1rem;
-  font-weight: 600;
+}
 
-  input {
-    display: block;
-    width: 100%;
-    margin-top: 0.25rem;
-    padding: 0.5rem 0.75rem;
-    font: inherit;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
+form > label:first-child {
+  margin-top: 0;
+}
+
+// Zero specificity, so a component can override any of this with a plain element selector.
+:where(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+}
+
+// The browser's own arrow sits against the edge, so draw one that lines up with the text padding.
+:where(select) {
+  padding-right: 2.5rem;
+  text-overflow: ellipsis;
+  appearance: none;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2304694a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 0.875rem center / 0.75rem;
+}
+
+:where(label > :is(input, select, textarea)) {
+  margin-top: 0.25rem;
+}
+
+:where(input, select, textarea, button, a):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button {
@@ -53,6 +100,10 @@ button {
   border: 0;
   border-radius: var(--radius);
   cursor: pointer;
+
+  &:hover:enabled:not(.link, .btn-outline) {
+    background-color: var(--accent-deep);
+  }
 
   &:disabled {
     opacity: 0.5;
@@ -74,7 +125,7 @@ form button[type='submit'] {
 .error,
 .field-error {
   margin: 0.5rem 0 0;
-  color: #b3261e;
+  color: var(--stop);
 }
 
 .error {
@@ -94,6 +145,71 @@ form button[type='submit'] {
   }
 }
 
+// A guide sign: green field, white line set in from the edge.
+.sign {
+  color: #fff;
+  background: var(--accent);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 5px var(--accent),
+    inset 0 0 0 8px #fff;
+}
+
+.plate {
+  display: inline-block;
+  padding: 0 0.5rem;
+  font-family: var(--display);
+  font-weight: 600;
+  white-space: nowrap;
+  background: #fff;
+  border: 2px solid var(--text);
+  border-radius: 5px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.0625rem 0.625rem;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  background: var(--border);
+  border-radius: 999px;
+
+  &[data-status='pending_approval'] {
+    background: var(--lane-soft);
+  }
+  &[data-status='approved'] {
+    background: var(--wait-bg);
+  }
+  &[data-status='assigned'] {
+    background: var(--ok-bg);
+  }
+  &[data-status='rejected'],
+  &[data-status='fleet_rejected'] {
+    background: var(--bad-bg);
+  }
+}
+
+a.btn {
+  display: inline-block;
+  padding: 0.5rem 1.125rem;
+  color: #fff;
+  text-decoration: none;
+  background: var(--accent);
+  border-radius: var(--radius);
+
+  &:hover {
+    background: var(--accent-deep);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 // ---- shared building blocks for list pages ----
 .page-head {
   display: flex;
@@ -105,7 +221,7 @@ form button[type='submit'] {
 
   h1 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: 1.75rem;
   }
 }
 
@@ -113,22 +229,45 @@ form button[type='submit'] {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 0.75rem 1rem;
-  margin-bottom: 1rem;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
 
   label {
+    flex: 1 1 8.5rem;
+    min-width: 0;
+    max-width: 16rem;
     margin: 0;
   }
 
-  select,
-  input {
-    min-width: 10rem;
-    margin-top: 0.25rem;
-    padding: 0.5rem 0.75rem;
-    font: inherit;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
+  label:has(> [type='search']) {
+    flex: 2 1 15rem;
+    max-width: 28rem;
+  }
+
+  button {
+    flex: none;
+    min-height: 2.75rem;
+  }
+
+  // Too narrow for one row: the search box takes its own, the choices share the next.
+  @media (max-width: 1100px) {
+    label:has(> [type='search']) {
+      flex-basis: 100%;
+      max-width: none;
+    }
+  }
+
+  @media (max-width: 800px) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+
+    label {
+      max-width: none;
+    }
+
+    label:has(> [type='search']) {
+      grid-column: 1 / -1;
+    }
   }
 }
 
@@ -139,15 +278,9 @@ form button[type='submit'] {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 
-  select,
-  textarea {
-    display: block;
-    width: 100%;
-    margin-top: 0.25rem;
-    padding: 0.5rem 0.75rem;
-    font: inherit;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
   }
 }
 
@@ -155,6 +288,28 @@ form button[type='submit'] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 0 1rem;
+}
+
+// A wide table scrolls inside its own frame, never the page.
+.table-wrap {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+
+  th {
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--tint);
+  }
+
+  td {
+    min-width: 6rem; // on a phone, scroll sideways instead of breaking every word
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
 }
 
 .data-table {
@@ -186,7 +341,7 @@ form button[type='submit'] {
 }
 
 .btn-danger {
-  background: #b3261e;
+  background: var(--stop);
 }
 
 .ok {
@@ -201,18 +356,20 @@ form button[type='submit'] {
 }
 
 .row-actions {
-  display: flex;
-  gap: 0.75rem;
   white-space: nowrap;
+
+  button + button {
+    margin-left: 0.75rem;
+  }
 }
 
 .form-actions {
   display: flex;
   align-items: center;
   gap: 1rem;
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 
-  button {
+  button[type] {
     margin: 0;
   }
 }

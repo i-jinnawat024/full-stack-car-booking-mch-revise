@@ -5,7 +5,8 @@
   margin: 1rem 0;
 }
 
-.btn {
+.edit {
+  background: var(--surface);
   padding: 0.5rem 1rem;
   color: var(--accent);
   border: 1px solid var(--accent);
@@ -13,8 +14,20 @@
   text-decoration: none;
 }
 
-button.on {
+.bar .quiet {
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid currentcolor;
+}
+
+.bar .danger {
+  color: var(--stop);
+}
+
+.bar .on {
+  color: #fff;
   background: var(--text);
+  border-color: var(--text);
 }
 
 .panel {
@@ -23,17 +36,6 @@ button.on {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-
-  textarea,
-  select {
-    display: block;
-    width: 100%;
-    margin-top: 0.25rem;
-    padding: 0.5rem 0.75rem;
-    font: inherit;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
 }
 
 .row {
